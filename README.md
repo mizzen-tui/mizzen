@@ -23,6 +23,17 @@ that stay steady when the terminal is squeezed.
 - **Live data** - animate at your own pace, follow a stream as it grows; only what changed is redrawn.
 - **Nothing to install** - Java 8 or later, zero runtime dependencies, Apache-2.0.
 
+> **Where it stands (0.1.0)**
+>
+> - **Early.** It runs real tools every day, and has 860-odd tests, but the API still changes between releases.
+>   Expect some renaming before 1.0.
+> - **Where it runs:** Linux terminals, and Windows through WSL or over SSH to a Linux machine (Windows Terminal,
+>   PuTTY). macOS should work (it uses the same `stty` set-up) but hasn't been tested. Plain Windows `cmd` and
+>   PowerShell are not supported.
+> - **How to get it:** from source for now - see the [quick start](#quick-start). Maven Central is next.
+> - **Something wrong, or missing?** [Open an issue](https://github.com/mizzen-tui/mizzen/issues) - early users
+>   shape what comes next.
+
 Every picture on this page is a real example in this repository, and each one links to its source.
 
 ## Quick start
@@ -65,7 +76,7 @@ mvn package
 java -cp target/classes mizzen.examples.QuickStart
 ```
 
-To use the library in your own project, `mvn install` it and depend on it:
+To use the library in your own project, `mvn install` it and depend on it (it isn't on Maven Central yet):
 
 ```xml
 <dependency>
