@@ -81,7 +81,7 @@ public class FrameSet extends BoundedComponent<FrameSet> implements HasTitleAndB
      */
     public FrameSet collapseBorders(boolean collapse) {
         container.collapseBorders(collapse);
-        container.sharedLinesAt(collapse ? this::dividerLines : null);
+        container.sharedLinesAt(collapse ? this::dividerLines : null, collapse ? this::dividerGrips : null);
         markAsDirty();
         return this;
     }
@@ -91,6 +91,37 @@ public class FrameSet extends BoundedComponent<FrameSet> implements HasTitleAndB
         container.keepWhole(pane);
         markAsDirty();
         return this;
+    }
+
+    // the grips on the dividers, where they are drawn: nothing of a pane goes under one
+    private List<Rectangle> dividerGrips() {
+        List<Rectangle> grips = new ArrayList<Rectangle>();
+        for (VerticalDraggable vd : vDraggables) {
+            grips.add(new Rectangle.Simple(vd.getPositionInFrameSet(), new Dimension.Simple(vd.getHeight(), vd.getWidth())));
+        }
+        for (HorizontalDraggable hd : hDraggables) {
+            grips.add(new Rectangle.Simple(hd.getPositionInFrameSet(), new Dimension.Simple(hd.getHeight(), hd.getWidth())));
+        }
+        return grips;
+    }
+
+    // a divider's line, joined with the lines there - leaving alone what a pane carried onto it with shared borders (its
+    // title, a footer's buttons, a control's chips: Composite.carriedOntoSharedLine)
+    private void drawDivider(IScreenLineSegmentsBuffer segments, Position at, int length, boolean vertical) {
+        BlockChars.GetCharAt get = (row, col) -> {
+            String ch = segments.getCharAt(at.getRow() + row, at.getCol() + col);
+            return ch == null ? 0 : ch.charAt(0);
+        };
+        BlockChars.PlotCharAt put = (row, col, ch) -> {
+            if (!container.carriedOntoSharedLine(at.getRow() + row, at.getCol() + col)) {
+                segments.setCharAt(at.getRow() + row, at.getCol() + col, ch, getColor());
+            }
+        };
+        if (vertical) {
+            BlockChars.UTIL.drawVerticalLine(getBlockChars(), length, get, put);
+        } else {
+            BlockChars.UTIL.drawHorizontalLine(getBlockChars(), length, get, put);
+        }
     }
 
     // the dividers: the gap each sits in between its two panes - in this one's cells, which are its container's (the
@@ -330,7 +361,7 @@ public class FrameSet extends BoundedComponent<FrameSet> implements HasTitleAndB
                 if (lineHeight + vDivider.getPositionOfVerticalDivider().getRow() > bounds.getBottomMostRow()) {
                     lineHeight = bounds.getBottomMostRow() - vDivider.getPositionOfVerticalDivider().getRow() + 1;
                 }
-                BlockChars.UTIL.drawVerticalLine(mySegments, this.getColor(), this.getBlockChars(), vDivider.getPositionOfVerticalDivider(), lineHeight);
+                drawDivider(mySegments, vDivider.getPositionOfVerticalDivider(), lineHeight, true);
             }
             Component.UTIL.assertSegmentsIntegrity(bounds, mySegments.getSegments());
         }
@@ -343,7 +374,7 @@ public class FrameSet extends BoundedComponent<FrameSet> implements HasTitleAndB
                 }
                 Position startPos = hDivider.getStartPositionOfHorizontalDivider();
                 int hLineLen = hDivider.getWidthOfHorizontalDivider();
-                BlockChars.UTIL.drawHorizontalLine(mySegments, this.getColor(), this.getBlockChars(), startPos, hLineLen);
+                drawDivider(mySegments, startPos, hLineLen, false);
                 Component.UTIL.assertSegmentsIntegrity(bounds, mySegments.getSegments());
             }
         }

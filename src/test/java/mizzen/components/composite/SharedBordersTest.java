@@ -345,12 +345,40 @@ public class SharedBordersTest extends TestCase {
         assertTrue("its bottom on the screen's:\n" + text, rows[rows.length - 1].contains("┴"));
     }
 
+    // home: an unbordered splitter (Actions | Output, Actions given share %) in a bordered screen, both sharing
+    private static String home(int share) {
+        return inTheme(mizzen.components.theme.Theme.ROUNDED, () -> {
+            mizzen.components.scroll.ScrollableComponent actions = scroll(" Actions ");
+            HorizontalSplitter bottom = new HorizontalSplitter().addComponent(actions).addComponent(scroll(" Output "));
+            bottom.onResizeExpandRight(actions, share);
+            bottom.setBorder(false);
+            bottom.collapseBorders(true);
+            VerticalSplitter home = new VerticalSplitter().addComponent(plain("logo")).addComponent(bottom);
+            home.setBorder(true);
+            home.collapseBorders(true);
+            home.resize(new Dimension.Simple(18, 60));
+            return picture(home);
+        });
+    }
+
+    /** a title that would land under the divider's grip keeps its own line - joined to the line beside it (├) */
+    public void testATitleUnderTheGripKeepsItsLine() {
+        String text = home(40);
+        String[] rows = text.split("\n");
+        int divider = 0;
+        while (!rows[divider].startsWith("├")) {
+            divider++;
+        }
+        assertTrue(text, rows[divider].startsWith("├─ Actions ") && rows[divider].contains("⣿⣿") && !rows[divider].contains("Output"));
+        assertTrue("Output's own top line, its corner joined:\n" + text, rows[divider + 1].contains("├─ Output "));
+    }
+
     /** two bordered panes in an unbordered splitter, in a bordered screen: one line between them, both on the screen's lines */
     public void testNestedSplittersShareEveryLine() {
         String text = inTheme(mizzen.components.theme.Theme.ROUNDED, () -> {
             mizzen.components.scroll.ScrollableComponent actions = scroll(" Actions ");
             HorizontalSplitter bottom = new HorizontalSplitter().addComponent(actions).addComponent(scroll(" Output "));
-            bottom.onResizeExpandRight(actions, 40);
+            bottom.onResizeExpandRight(actions, 25);                       // Output's title clear of the screen divider's grip
             bottom.setBorder(false);
             bottom.collapseBorders(true);
             VerticalSplitter home = new VerticalSplitter().addComponent(plain("logo")).addComponent(bottom);
@@ -483,6 +511,35 @@ public class SharedBordersTest extends TestCase {
         }
         assertEquals("the tabs as drawn:\n" + pictures[1], off[strip - 1].trim(), on[strip - 1].trim());
         assertEquals(off[strip].trim(), on[strip].trim());
+    }
+
+    // ---- the console's round 17, after: the flip control on the figures' top, beside ------------------------------
+
+    // a screen: bordered, sharing; top a plain pane, bottom a FlipSplitter beside - an unbordered chart, the figures,
+    // its chips (raised in Rounded: " ═  ║ ") floating on the figures' top line
+    private static String visitorsBeside(int width) {
+        return inTheme(mizzen.components.theme.Theme.ROUNDED, () -> {
+            FlipSplitter visitors = new FlipSplitter(plain("chart"), scroll(" Figures ")).collapseBorders(true);
+            visitors.control(visitors.chips());
+            visitors.placement(FlipSplitter.Placement.RIGHT);
+            VerticalSplitter screen = new VerticalSplitter().addComponent(plain("menu")).addComponent(visitors);
+            screen.setBorder(true);
+            screen.collapseBorders(true);
+            screen.resize(new Dimension.Simple(18, width));
+            return picture(screen);
+        });
+    }
+
+    /** the figures' top, chips and all, goes onto the screen's divider; the divider leaves the chips as they are */
+    public void testAControlOnTheTopGoesOntoTheDividerWhole() {
+        String text = visitorsBeside(60);
+        String[] rows = text.split("\n");
+        int divider = 0;
+        while (!rows[divider].startsWith("├")) {
+            divider++;
+        }
+        assertTrue("the chips on the divider, whole:\n" + text, rows[divider].contains(" ═ ") && rows[divider].contains(" ║ "));
+        assertFalse("the figures' top not a row under it:\n" + text, rows[divider + 1].contains("═") || rows[divider + 1].contains("╭"));
     }
 
     /** a click on a shared line goes to the box whose edge it is - at that edge */

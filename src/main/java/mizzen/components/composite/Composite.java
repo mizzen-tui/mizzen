@@ -58,6 +58,8 @@ public class Composite extends AbstractComponent<Composite>
     private boolean collapseBorders = false;                   // shared borders: see collapseBorders(..)
     private List<SharedBorders.Move> sharedBorderMoves = Collections.emptyList();   // the edges moved, at the last draw
     private java.util.function.Supplier<List<Rectangle>> sharedLines = Collections::emptyList;   // its owner's lines: sharedLinesAt
+    private java.util.function.Supplier<List<Rectangle>> sharedLineGrips = Collections::emptyList;   // ... and their grips
+    private final java.util.Set<Position> carriedOntoSharedLines = new java.util.HashSet<Position>();   // at the last draw
     private final java.util.Set<Component<?>> keptWhole = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Component<?>, Boolean>());
     protected boolean boundsFixed = false;
     private Rectangle bounds = Rectangle.ZERO;
@@ -1293,10 +1295,15 @@ public class Composite extends AbstractComponent<Composite>
         } else {
            drawChildren(color, segments, childrenInZOrder, boundsFixedFlag);
         }
+        List<Position> carried = new ArrayList<Position>();
         sharedBorderMoves = collapseBorders ? SharedBorders.share(segments, sharedBorderBoxes(), hasBorder() ? new Rectangle.Simple(0, 0, getHeight(), getWidth()) : null,
                                                                   border != null && border.getTitle() != null, getBlockChars(),
-                                                                  sharedLines.get(), getColor())
+                                                                  sharedLines.get(), sharedLineGrips.get(), getColor(), carried)
                                             : Collections.<SharedBorders.Move>emptyList();
+        carriedOntoSharedLines.clear();
+        for (Position p : carried) {
+            carriedOntoSharedLines.add(new Position.Simple(p.getRow(), p.getCol()));
+        }
     }
 
     /**
@@ -1340,9 +1347,24 @@ public class Composite extends AbstractComponent<Composite>
      * draws: with collapseBorders, a bordered child's edge right next to one moves onto it, as onto any line.
      */
     public Composite sharedLinesAt(java.util.function.Supplier<List<Rectangle>> lines) {
+        return sharedLinesAt(lines, null);
+    }
+
+    /**
+     * As sharedLinesAt(lines), with the grips its owner draws on them (a divider's ⣿⣿): nothing of a child's edge goes
+     * under one - it would cover a footer's button, or a title. Where a child's edge carries something onto a line (a
+     * title, a footer, a control's chips), the owner leaves those cells alone as it draws the line: carriedOntoSharedLine.
+     */
+    public Composite sharedLinesAt(java.util.function.Supplier<List<Rectangle>> lines, java.util.function.Supplier<List<Rectangle>> grips) {
         this.sharedLines = lines != null ? lines : Collections::emptyList;
+        this.sharedLineGrips = grips != null ? grips : Collections::emptyList;
         markAsDirty();
         return this;
+    }
+
+    /** a cell a child's edge carried onto one of its owner's lines at the last draw (see sharedLinesAt): to leave alone */
+    public boolean carriedOntoSharedLine(int row, int col) {
+        return !carriedOntoSharedLines.isEmpty() && carriedOntoSharedLines.contains(new Position.Simple(row, col));
     }
 
     // the children taking part in shared borders: shown, in this layer (not kept on top, not popups)

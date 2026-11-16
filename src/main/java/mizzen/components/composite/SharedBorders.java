@@ -48,6 +48,7 @@ final class SharedBorders {
         final Object child;
         final Side side;
         final Rectangle box;                                 // the child's box before moving, in the container's cells
+        boolean ontoOwnersLine;                              // onto a line drawn over the container later (a divider)
 
         Move(Object child, Side side, Rectangle box) {
             this.child = child;
@@ -93,7 +94,7 @@ final class SharedBorders {
      * style: the container's BlockChars - it picks the joining characters. Returns the moves, for clicks.
      */
     static List<Move> share(IScreenLineSegmentsBuffer segments, List<Box> children, Rectangle own, boolean ownTitled, BlockChars style,
-                            List<Rectangle> lines, Color surface) {
+                            List<Rectangle> lines, List<Rectangle> grips, Color surface, List<Position> carriedOntoLines) {
         List<Box> boxes = new ArrayList<Box>();
         for (Box b : children) {
             if (b.rect.getWidth() >= 2 && b.rect.getHeight() >= 2) {
@@ -109,8 +110,15 @@ final class SharedBorders {
         List<Move> moves = new ArrayList<Move>();
         for (Box b : boxes) {
             for (Side side : Side.values()) {
-                if (isEdge(segments, b, side) && (hasLineOutside(segments, b, side, boxes, own, ownTitled) || besideALine(segments, b, side, lines))) {
+                if (!isEdge(segments, b, side)) {
+                    continue;
+                }
+                if (hasLineOutside(segments, b, side, boxes, own, ownTitled)) {
                     moves.add(new Move(b.child, side, b.rect));
+                } else if (besideALine(segments, b, side, lines, grips)) {
+                    Move m = new Move(b.child, side, b.rect);
+                    m.ontoOwnersLine = true;
+                    moves.add(m);
                 }
             }
         }
@@ -128,7 +136,7 @@ final class SharedBorders {
             o.wipe(segments);
         }
         for (Outline o : outlines) {
-            o.draw(segments, style);
+            o.draw(segments, style, carriedOntoLines);
         }
         return moves;
     }
@@ -372,11 +380,14 @@ final class SharedBorders {
         return true;
     }
 
-    // a line drawn over the container later (a FrameSet's divider) right outside the side, along all of it - not for a side
-    // carrying a footer's separators (┤ │ ├): the divider's line and grip would be drawn through its buttons; a title is
-    // fine (a line leaves text alone)
-    private static boolean besideALine(IScreenLineSegmentsBuffer s, Box b, Side side, List<Rectangle> lines) {
-        if (hasSeparators(s, b, side)) {
+    /**
+     * A line drawn over the container later (a FrameSet's divider) right outside the side, along all of it. What the side
+     * carries onto it - a title, a footer's buttons, a floating control's chips - its owner leaves alone as it draws the
+     * line (Composite.carriedOntoSharedLine). Not under a grip, though: the divider's grip is drawn on top and takes the
+     * clicks there - a footer button under it would stop working, a title would read Ou⣿⣿ut. Then the side keeps its line.
+     */
+    private static boolean besideALine(IScreenLineSegmentsBuffer s, Box b, Side side, List<Rectangle> lines, List<Rectangle> grips) {
+        if (underAGrip(s, b, side, grips)) {
             return false;
         }
         for (Rectangle line : lines) {
@@ -409,17 +420,24 @@ final class SharedBorders {
         return false;
     }
 
-    // line characters on that side other than its plain line: a footer's separators
-    private static boolean hasSeparators(IScreenLineSegmentsBuffer s, Box b, Side side) {
+    // something of the side's own (anything but its plain line or a blank) would land, one cell out, under a grip
+    private static boolean underAGrip(IScreenLineSegmentsBuffer s, Box b, Side side, List<Rectangle> grips) {
         boolean across = side == Side.TOP || side == Side.BOTTOM;
         int plain = across ? BlockChars.UTIL.LEFT | BlockChars.UTIL.RIGHT : BlockChars.UTIL.UP | BlockChars.UTIL.DOWN;
         int fixed = side == Side.LEFT ? b.left() : side == Side.RIGHT ? b.right() : side == Side.TOP ? b.top() : b.bottom();
+        int out = side == Side.LEFT || side == Side.TOP ? fixed - 1 : fixed + 1;
         int from = across ? b.left() + 1 : b.top() + 1;
         int to = across ? b.right() - 1 : b.bottom() - 1;
         for (int i = from; i <= to; i++) {
-            int arms = BlockChars.UTIL.armsOf(across ? charAt(s, fixed, i) : charAt(s, i, fixed));
-            if (arms != 0 && arms != plain) {
-                return true;
+            char ch = across ? charAt(s, fixed, i) : charAt(s, i, fixed);
+            if (ch == 0 || ch == ' ' || BlockChars.UTIL.armsOf(ch) == plain) {
+                continue;
+            }
+            int row = across ? out : i, col = across ? i : out;
+            for (Rectangle grip : grips) {
+                if (grip.containsPosition(new Position.Simple(row, col))) {
+                    return true;
+                }
             }
         }
         return false;
@@ -451,6 +469,7 @@ final class SharedBorders {
         final Color lineColor;                               // its line's colour: its top-left corner's
         final boolean[] movedSide = new boolean[4];          // left, right, top, bottom
         boolean heavy;                                       // drawn double (focused): its new pieces double too
+        final boolean[] ontoOwners = new boolean[4];         // moved onto a line its owner draws later: keep what's carried there
 
         private Outline(Rectangle was, Rectangle now, char[][] edgeChars, Color[][] edgeColors, Color lineColor) {
             this.was = was;
@@ -494,6 +513,11 @@ final class SharedBorders {
             outline.movedSide[1] = right;
             outline.movedSide[2] = top;
             outline.movedSide[3] = bottom;
+            for (Move m : moves) {
+                if (m.box == b.rect && m.ontoOwnersLine) {
+                    outline.ontoOwners[m.side == Side.LEFT ? 0 : m.side == Side.RIGHT ? 1 : m.side == Side.TOP ? 2 : 3] = true;
+                }
+            }
             outline.heavy = BlockChars.NICE_DOUBLE.isBlockChar(charAt(s, was.getRow(), was.getCol()))
                          || BlockChars.NICE_DOUBLE.isBlockChar(charAt(s, was.getBottomMostRow(), was.getRightMostCol()));
             return outline;
@@ -514,7 +538,10 @@ final class SharedBorders {
                         boolean end = row == top || row == bottom;
                         boolean endSideMoved = row == top ? movedSide[2] : movedSide[3];
                         if (end && !endSideMoved) {
-                            put(s, row, col, BlockChars.UTIL.lineFor(heavy ? BlockChars.NICE_DOUBLE : BlockChars.NICE, across), lineColor);   // the top/bottom line goes on
+                            // the top/bottom line goes on, out to the new corner: the side's line leaves this cell, the
+                            // corner's other lines (a neighbour's top meeting it: ┬) stay
+                            int gone = row == top ? BlockChars.UTIL.DOWN : BlockChars.UTIL.UP;
+                            leaveCorner(s, row, col, gone, side == 0 ? BlockChars.UTIL.LEFT : BlockChars.UTIL.RIGHT, across);
                         } else if (!end && lineRunsInward(s, row, col, side == 0 ? BlockChars.UTIL.RIGHT : BlockChars.UTIL.LEFT, row, inside)) {
                             carryOn(s, row, col, across);                  // a line met the old edge here (├): it reaches the new one
                         } else {
@@ -532,7 +559,8 @@ final class SharedBorders {
                     boolean end = col == left || col == right;
                     boolean endSideMoved = col == left ? movedSide[0] : movedSide[1];
                     if (end && !endSideMoved) {
-                        put(s, row, col, BlockChars.UTIL.lineFor(heavy ? BlockChars.NICE_DOUBLE : BlockChars.NICE, along), lineColor);       // the side line goes on
+                        int gone = col == left ? BlockChars.UTIL.RIGHT : BlockChars.UTIL.LEFT;
+                        leaveCorner(s, row, col, gone, side == 2 ? BlockChars.UTIL.UP : BlockChars.UTIL.DOWN, along);    // the side line goes on
                     } else if (!end && lineRunsInward(s, row, col, side == 2 ? BlockChars.UTIL.DOWN : BlockChars.UTIL.UP, inside, col)) {
                         carryOn(s, row, col, along);
                     } else {
@@ -540,6 +568,15 @@ final class SharedBorders {
                     }
                 }
             }
+        }
+
+        // a corner the moved side leaves: its line along the moved side goes (gone), the line out to the new corner comes
+        // (toward); what else meets there stays - ┬ where a neighbour's top met it becomes ├. With nothing there but
+        // this box's corner, the plain line it carries on as (fallback)
+        private void leaveCorner(IScreenLineSegmentsBuffer s, int row, int col, int gone, int toward, int fallback) {
+            int arms = BlockChars.UTIL.armsOf(charAt(s, row, col));
+            int now = arms == 0 ? fallback : (arms & ~gone) | toward;
+            put(s, row, col, BlockChars.UTIL.lineFor(heavy ? BlockChars.NICE_DOUBLE : BlockChars.NICE, now), lineColor);
         }
 
         // the old edge's cell is a junction of the edge's own line with one coming in (├ on a left edge, ┴ on a bottom one)
@@ -570,7 +607,8 @@ final class SharedBorders {
 
         // each moved side's line, one cell out, from corner to corner of the larger box - joined with what is there; where
         // the old edge had text (a title, a scrollbar) that text, carried across
-        void draw(IScreenLineSegmentsBuffer s, BlockChars style) {
+        void draw(IScreenLineSegmentsBuffer s, BlockChars style, List<Position> carriedOntoLines) {
+            this.carried = carriedOntoLines;
             int top = now.getRow(), left = now.getCol(), bottom = now.getBottomMostRow(), right = now.getRightMostCol();
             int up = BlockChars.UTIL.UP, down = BlockChars.UTIL.DOWN, l = BlockChars.UTIL.LEFT, r = BlockChars.UTIL.RIGHT;
             for (int side = 0; side <= 1; side++) {
@@ -595,6 +633,8 @@ final class SharedBorders {
             }
         }
 
+        private List<Position> carried;
+
         // side: which old edge the cell takes its text from; i: where along it (outside it, or its corners: none). Only
         // the plain line of that edge (─ along a top or bottom, │ down a side) is drawn again as the new line; anything
         // else on it is carried across as it was - text (a title), a scrollbar's thumb, a footer's separators (┤ │ ├)
@@ -603,8 +643,12 @@ final class SharedBorders {
             boolean inner = i > 0 && i < chars.length - 1;
             char old = inner ? chars[i] : 0;
             int plain = side <= 1 ? BlockChars.UTIL.UP | BlockChars.UTIL.DOWN : BlockChars.UTIL.LEFT | BlockChars.UTIL.RIGHT;
-            if (old != 0 && BlockChars.UTIL.armsOf(old) != plain) {
+            boolean itsLine = BlockChars.UTIL.armsOf(old) == plain && BlockChars.NICE_DOUBLE.isBlockChar(old) == heavy;   // its own line, its weight
+            if (old != 0 && !itsLine) {                                // a ═ chip on a single-line box: carried, not redrawn
                 put(s, row, col, old, edgeColors[side][i]);           // carried: as it was
+                if (ontoOwners[side] && carried != null) {
+                    carried.add(new Position.Simple(row, col));       // the divider drawn over it later leaves it
+                }
                 return;
             }
             Color color = inner && edgeColors[side][i] != null ? edgeColors[side][i] : lineColor;
