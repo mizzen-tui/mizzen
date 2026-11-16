@@ -1,39 +1,39 @@
 package mizzen.components.plot.graph.force;
 
 /**
- * A link between two nodes, for LinkForce: a spring that pulls them toward its distance apart.
+ * A link between two bodies, for LinkForce: a spring that pulls them toward its distance apart.
  * <pre>
- *     new SimLink(hub, leaf)                      // the force's distance and strength
- *     new SimLink(hub, leaf).distance(20)         // this one longer
+ *     new SimLink&lt;&gt;(hub, leaf)                    // the force's distance and strength
+ *     new SimLink&lt;&gt;(hub, leaf).distance(20)       // this one longer
  * </pre>
- * Strength left unset is the force's rule: weaker for nodes with many links, so a hub is not torn apart.
+ * Strength left unset is the force's rule: weaker for bodies with many links, so a hub is not torn apart.
  */
-public class SimLink {
+public class SimLink<B extends ForceBody> {
 
-    final SimNode source;
-    final SimNode target;
-    double distance = Double.NaN;                   // NaN: the force's
-    double strength = Double.NaN;
+    final B source;
+    final B target;
+    float distance = Float.NaN;                     // NaN: the force's
+    float strength = Float.NaN;
 
-    public SimLink(SimNode source, SimNode target) {
+    public SimLink(B source, B target) {
         this.source = source;
         this.target = target;
     }
 
-    public SimNode getSource() {
+    public B getSource() {
         return source;
     }
 
-    public SimNode getTarget() {
+    public B getTarget() {
         return target;
     }
 
-    public SimLink distance(double distance) {
+    public SimLink<B> distance(float distance) {
         this.distance = distance;
         return this;
     }
 
-    public SimLink strength(double strength) {
+    public SimLink<B> strength(float strength) {
         this.strength = strength;
         return this;
     }

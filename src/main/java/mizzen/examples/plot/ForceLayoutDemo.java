@@ -3,6 +3,7 @@ package mizzen.examples.plot;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -29,19 +30,20 @@ import mizzen.components.plot.RenderType;
 import mizzen.components.plot.graph.force.AngleForce;
 import mizzen.components.plot.graph.force.CenterForce;
 import mizzen.components.plot.graph.force.CollideForce;
+import mizzen.components.plot.graph.force.ForceBody;
 import mizzen.components.plot.graph.force.LinkForce;
 import mizzen.components.plot.graph.force.ManyBodyForce;
 import mizzen.components.plot.graph.force.RadialForce;
 import mizzen.components.plot.graph.force.SimLink;
-import mizzen.components.plot.graph.force.SimNode;
 import mizzen.components.plot.graph.force.Simulation;
 import mizzen.components.plot.image.ImageViewerFactory;
 import mizzen.components.plot.shape.RectangleShape;
 import mizzen.components.plot.shape.Shape;
 import mizzen.components.theme.Theme;
 import mizzen.controlcodes.color.Color;
-import mizzen.events.OnIdleEventEventHandler;
+import mizzen.events.EventBus;
 import mizzen.geom.Dimension;
+import mizzen.geom.Dimension2D;
 import mizzen.geom.Rectangle;
 import mizzen.geom.position.Vec2;
 
@@ -54,12 +56,14 @@ import mizzen.geom.position.Vec2;
  *     Walk     one device (the focus) and its neighbours, dimmed; click a dimmed one and it becomes the focus, its
  *              own neighbours dimmed round it - a big network seen a device at a time, the way a terminal can show it
  * </pre>
- * Drag a device and the others make room. With "Keep where dropped" on, it stays where it is let go (sticky, a *
- * after its name): the simulation never moves it back. Release frees the device clicked, Release all every one.
- * Click a device for its details. Drag empty space to pan; zoom with the controls under the plot.
+ * Drag a device and the others make room. With "Keep where dropped" on, it stays where it is let go (a * after its
+ * name): held there, the simulation never moves it back. Release lets go of the device clicked, Release all of every
+ * one. Click a device for its details. Drag empty space to pan; zoom with the controls under the plot.
  * <p/>
- * The forces (mizzen.components.plot.graph.force) are plain numbers, drawn here in a PlotArea's own units: links as
- * lines, each device's name centred on its node. A name's box is its size in those units, so names don't overlap.
+ * Each device is a ForceBody (ForceBody.Simple, holding the device); the simulation moves the bodies and ticks on the
+ * app's event bus by itself, and the plot - a PlotArea, in its own units - is drawn again after each tick (onTick):
+ * links as lines, each device's name centred on its body. A name's box is its size in those units, so names don't
+ * overlap.
  */
 public class ForceLayoutDemo {
 
@@ -77,9 +81,16 @@ public class ForceLayoutDemo {
             this.rack = rack;
         }
 
-        /** the sector it goes in around another device: its rack (a leaf), or what it is */
+        /** the sector it goes in round another device: its rack (a leaf), or what it is */
         String group() {
             return rack != null && kind == Kind.LEAF ? "rack " + rack : kind.name().toLowerCase();
+        }
+    }
+
+    /** a device as the force layout moves it */
+    static class Node extends ForceBody.Simple<Device> {
+        Node(Device device, Vec2<?> at) {
+            super(device, at);
         }
     }
 
@@ -167,18 +178,19 @@ public class ForceLayoutDemo {
 
     // ---- the graph on show ---------------------------------------------------------------------------------------
 
-    /** the devices on show, their nodes in the simulation, and how the plot finds a node from a click */
+    /** the devices on show, their bodies in the simulation, and how the plot finds a body from a click */
     static class Shown {
         final Topology topology;
         final Scenario scenario;
         Device centre;                                           // Star and Walk: the device in the middle
         final List<Device> trail = new ArrayList<Device>();     // Walk: the devices walked from, for Back
-        final Map<Device, SimNode> nodes = new LinkedHashMap<Device, SimNode>();
-        final Map<Shape<?>, SimNode> byHandle = new IdentityHashMap<Shape<?>, SimNode>();
-        final Map<SimNode, Shape<?>> handles = new IdentityHashMap<SimNode, Shape<?>>();
-        final List<SimLink> links = new ArrayList<SimLink>();
-        final Simulation sim = new Simulation();
-        SimNode selected;
+        final Map<Device, Node> nodes = new LinkedHashMap<Device, Node>();
+        final Map<Shape<?>, Node> byHandle = new IdentityHashMap<Shape<?>, Node>();
+        final Map<Node, Shape<?>> handles = new IdentityHashMap<Node, Shape<?>>();
+        final List<SimLink<Node>> links = new ArrayList<SimLink<Node>>();
+        final Set<Device> kept = new HashSet<Device>();          // dropped by the user: held where they were put
+        final Simulation<Node> sim = new Simulation<Node>();
+        Node selected;
         boolean fitted;                                          // the view fitted to it since it was last laid out
 
         Shown(Scenario scenario, Topology topology, Device centre) {
@@ -191,16 +203,23 @@ public class ForceLayoutDemo {
             return centre != null;
         }
 
-        Device deviceOf(SimNode node) {
-            return node.getData();
+        boolean isCentre(Node node) {
+            return ego() && node.getData() == centre;
         }
 
-        boolean isCentre(SimNode node) {
-            return ego() && deviceOf(node) == centre;
+        boolean isKept(Node node) {
+            return kept.contains(node.getData());
+        }
+
+        /** let go of a body the user put somewhere: the forces take it again (a centre stays in the middle) */
+        void release(Node node) {
+            kept.remove(node.getData());
+            node.setPinnedAt(isCentre(node) ? Vec2.xy(0, 0) : null);
         }
     }
 
-    static final double RING = 18;                               // the neighbours' ring, in the plot's units
+    static final float RING = 18;                                // the neighbours' ring, in the plot's units
+    static final Vec2<?> MIDDLE = Vec2.xy(0, 0);
 
     public static void main(String[] args) throws IOException {
 
@@ -233,10 +252,10 @@ public class ForceLayoutDemo {
                         // a click: in the walk, a dimmed device becomes the focus; anything else, its details
                         p.onClick((click) -> {
                             Shown s = shown[0];
-                            SimNode node = click.shape() == null ? null : s.byHandle.get(click.shape());
+                            Node node = click.shape() == null ? null : s.byHandle.get(click.shape());
                             if (s.scenario == Scenario.WALK && node != null && !s.isCentre(node)) {
                                 s.trail.add(s.centre);
-                                walkTo(s, s.deviceOf(node));
+                                walkTo(s, node.getData());
                                 s.selected = s.nodes.get(s.centre);
                             } else {
                                 s.selected = node;
@@ -245,48 +264,38 @@ public class ForceLayoutDemo {
                             p.redraw();
                         });
 
-                        // a drag: held where the mouse is, the others make room; let go and it stays (sticky) or settles
+                        // a drag: held where the mouse is, the others make room; let go and it stays (kept) or settles
                         p.onDrag((drag) -> {
                             Shown s = shown[0];
-                            SimNode node = s.byHandle.get(drag.shape());
+                            Node node = s.byHandle.get(drag.shape());
                             if (node == null) {
                                 return;
                             }
                             if (drag.phase() == PlotArea.Drag.Phase.STOP) {
                                 s.sim.alphaTarget(0);
                                 if (Boolean.TRUE.equals(keep.getValue())) {
-                                    node.stick();                         // the user's layout: the simulation leaves it
-                                } else if (!node.isSticky() && !s.isCentre(node)) {
-                                    node.unpin();
+                                    s.kept.add(node.getData());           // the user's layout: held where it was put
+                                } else if (!s.isKept(node)) {
+                                    s.release(node);
                                 }
                                 refresh.run();
                             } else {
-                                node.pin(drag.at().getX(), drag.at().getY());
-                                s.sim.alphaTarget(0.3).reheat(Math.max(s.sim.getAlpha(), 0.3));
+                                node.setPinnedAt(drag.at());
+                                s.sim.alphaTarget(0.3f).reheat(Math.max(s.sim.getAlpha(), 0.3f));
                             }
                         });
                         return p;
                     };
                     plot[0] = makePlot.apply(RenderType.BRAILLE);
+                    EventBus bus = tApp.getEventBus();
 
-                    // a tick each 40 ms while it is warm: the simulation, then the plot drawn again
-                    tApp.getEventBus().appendIdleEventHandler(new OnIdleEventEventHandler.RepeatingInterval(40, (te) -> {
-                        Shown s = shown[0];
-                        if (s == null || s.sim.isSettled()) {
-                            return;
+                    // each name's box, in the plot's units: what CollideForce keeps apart
+                    Runnable sizeNames = () -> {
+                        for (Node node : shown[0].nodes.values()) {
+                            node.size(new Dimension2D.Simple((node.getData().name.length() + 2) * (float) plot[0].characterWidth(),
+                                                             (float) plot[0].characterHeight()));
                         }
-                        for (SimNode node : s.nodes.values()) {          // each name's box, in the plot's units
-                            node.size((s.deviceOf(node).name.length() + 2) * plot[0].characterWidth(), plot[0].characterHeight());
-                        }
-                        s.sim.tick();
-                        if (s.sim.isSettled() && !s.fitted) {             // settled: the view fitted to every name
-                            s.fitted = true;
-                            plot[0].fitTo(corners(s));
-                            s.sim.reheat(0.2);                            // a new zoom: names a new size - room for them
-                        }
-                        plot[0].redraw();
-                        status.setTextAndResize(statusOf(s));
-                    }));
+                    };
 
                     // the scenarios
                     @SuppressWarnings("unchecked")
@@ -297,16 +306,37 @@ public class ForceLayoutDemo {
                     DropdownListBox<Scenario> scenario = new DropdownListBox<Scenario>(scenarios);
                     scenario.setSelectedValue(Scenario.STAR);
                     Runnable start = () -> {
+                        if (shown[0] != null) {
+                            shown[0].sim.stop();                          // the last scenario's simulation off the bus
+                        }
                         Scenario chosen = scenario.getValue() == null ? Scenario.STAR : scenario.getValue();
+                        Shown s;
                         if (chosen == Scenario.FABRIC) {
-                            shown[0] = new Shown(chosen, dataCentre(), null);
+                            s = new Shown(chosen, dataCentre(), null);
                             plot[0].showing(-45, 45, -28, 28);
                         } else {
                             Topology t = chosen == Scenario.STAR ? star() : dataCentre();
-                            shown[0] = new Shown(chosen, t, t.named("spine-1"));
+                            s = new Shown(chosen, t, t.named("spine-1"));
                             plot[0].showing(-32, 32, -22, 22);
                         }
-                        lay(shown[0]);
+                        shown[0] = s;
+                        // after each tick: names sized, the plot drawn again, the status; settled: the view fitted
+                        s.sim.onTick((te) -> {
+                            sizeNames.run();
+                            plot[0].redraw();
+                            status.setTextAndResize(statusOf(s));
+                        });
+                        s.sim.onEnd((te) -> {
+                            if (!s.fitted) {                              // the view fitted to every name ...
+                                s.fitted = true;
+                                plot[0].fitTo(corners(s));
+                                s.sim.reheat(0.2f);                       // ... a new zoom: names a new size - room for them
+                            }
+                            status.setTextAndResize(statusOf(s));
+                        });
+                        lay(s);
+                        sizeNames.run();
+                        s.sim.start(bus);
                         refresh.run();
                         plot[0].redraw();
                     };
@@ -324,34 +354,28 @@ public class ForceLayoutDemo {
                     Button release = new Button("Release");
                     release.onChange((te) -> {
                         Shown s = shown[0];
-                        if (s.selected != null && s.selected.isSticky()) {
-                            s.selected.release();
-                            if (s.isCentre(s.selected)) {
-                                s.selected.pin(0, 0);                     // the centre stays in the middle
-                            }
-                            s.sim.reheat(0.3);
+                        if (s.selected != null && s.isKept(s.selected)) {
+                            s.release(s.selected);
+                            s.sim.reheat(0.3f);
                             refresh.run();
                         }
                     });
                     Button releaseAll = new Button("Release all");
                     releaseAll.onChange((te) -> {
                         Shown s = shown[0];
-                        for (SimNode node : s.nodes.values()) {
-                            if (node.isSticky()) {
-                                node.release();
-                                if (s.isCentre(node)) {
-                                    node.pin(0, 0);
-                                }
+                        for (Node node : s.nodes.values()) {
+                            if (s.isKept(node)) {
+                                s.release(node);
                             }
                         }
-                        s.sim.reheat(0.5);
+                        s.sim.reheat(0.5f);
                         refresh.run();
                     });
                     Button delete = new Button("Delete");
                     delete.onChange((te) -> {
                         Shown s = shown[0];
                         if (s.selected != null && !s.isCentre(s.selected)) {
-                            s.topology.remove(s.deviceOf(s.selected));
+                            s.topology.remove(s.selected.getData());
                             s.selected = null;
                             lay(s);
                             refresh.run();
@@ -361,9 +385,9 @@ public class ForceLayoutDemo {
                     shake.onChange((te) -> {
                         Shown s = shown[0];
                         Random random = new Random();
-                        for (SimNode node : s.nodes.values()) {
-                            if (!node.isPinned()) {                       // sticky ones stay where they were put
-                                node.moveTo(node.getX() + random.nextGaussian() * 3, node.getY() + random.nextGaussian() * 3);
+                        for (Node node : s.nodes.values()) {
+                            if (!node.isPinned()) {                       // held ones stay where they are
+                                node.putAt(node.where().add((float) random.nextGaussian() * 3, (float) random.nextGaussian() * 3));
                             }
                         }
                         s.sim.reheat();
@@ -371,6 +395,7 @@ public class ForceLayoutDemo {
 
                     WindowFrame graph = new WindowFrame("Click a device; drag it; drag empty space to pan", plot[0]);
                     graph.setFooterPanel(plot[0].navigationControls());
+                    graph.setFooterOnBorder(status);                  // the status on the window's bottom line
 
                     // the render type: a new plot on that grid, showing the same part of the numbers
                     DropdownListBox<RenderType> render = new DropdownListBox<RenderType>(ImageViewerFactory.imageRenderTypeOptions());
@@ -399,32 +424,33 @@ public class ForceLayoutDemo {
                     // the windows straight on the main panel: drag them by their titles, resize them by their corners (a
                     // panel around them would place them itself)
                     tApp.getMainApplicationPanel().add(0, 0, top);
-                    tApp.getMainApplicationPanel().add(1, 0, status);                 // the walk's trail can grow long
-                    tApp.getMainApplicationPanel().add(2, 0, graph);
-                    tApp.getMainApplicationPanel().add(2, graph.getWidth() + 1, device);
+                    tApp.getMainApplicationPanel().add(1, 0, graph);
+                    tApp.getMainApplicationPanel().add(1, graph.getWidth() + 1, device);
                     start.run();
                 })
                 .start();
     }
 
     /**
-     * The links first, then each device's name over them, centred on its node (characterWidth: a character's width
-     * in the plot's units): [selected], sticky*. In the walk, all but the focus are dimmed - the ones to click next.
+     * The links first, then each device's name over them, centred on its body (characterWidth: a character's width in
+     * the plot's units): [selected], kept*. In the walk, all but the focus are dimmed - the ones to click next.
      */
     static void draw(Shown s, Pen pen, Color dim, double characterWidth) {
         if (s == null) {
             return;
         }
         boolean walk = s.scenario == Scenario.WALK;
-        for (SimLink link : s.links) {
-            (walk ? pen.color(dim) : pen.drawingColor(5)).line(link.getSource().getX(), link.getSource().getY(),
-                                                                link.getTarget().getX(), link.getTarget().getY());
+        for (SimLink<Node> link : s.links) {
+            Vec2<?> a = link.getSource().where();
+            Vec2<?> b = link.getTarget().where();
+            (walk ? pen.color(dim) : pen.drawingColor(5)).line(a.getX(), a.getY(), b.getX(), b.getY());
         }
-        for (SimNode node : s.nodes.values()) {
-            Device device = s.deviceOf(node);
-            String name = (node == s.selected ? "[" + device.name + "]" : device.name) + (node.isSticky() ? "*" : "");
+        for (Node node : s.nodes.values()) {
+            Device device = node.getData();
+            String name = (node == s.selected ? "[" + device.name + "]" : device.name) + (s.isKept(node) ? "*" : "");
+            Vec2<?> at = node.where();
             (walk && !s.isCentre(node) ? pen.color(dim) : pen.drawingColor(colourOf(device)))
-               .text(node.getX() - name.length() * characterWidth / 2, node.getY(), name, s.handles.get(node));
+               .text(at.getX() - name.length() * characterWidth / 2, at.getY(), name, s.handles.get(node));
         }
     }
 
@@ -437,33 +463,33 @@ public class ForceLayoutDemo {
 
     // ---- laying out ----------------------------------------------------------------------------------------------
 
-    /** everything, or the centre and its neighbours: nodes, links and forces for what is shown */
+    /** everything, or the centre and its neighbours: bodies, links and forces for what is shown */
     static void lay(Shown s) {
         if (s.ego()) {
             walkTo(s, s.centre);
             return;
         }
-        Map<Device, SimNode> was = new LinkedHashMap<Device, SimNode>(s.nodes);
+        Map<Device, Node> was = new LinkedHashMap<Device, Node>(s.nodes);
         s.nodes.clear();
         int[] across = new int[Kind.values().length];
         for (Device device : s.topology.links.keySet()) {         // a first place by what it is: cores up, hosts down
-            SimNode node = was.get(device);
+            Node node = was.get(device);
             if (node == null) {
                 int layer = device.kind.ordinal();
-                node = new SimNode((across[layer]++ % 9 - 4) * 9, 20 - layer * 8).setData(device);
+                node = new Node(device, Vec2.xy((across[layer]++ % 9 - 4) * 9, 20 - layer * 8));
             }
             s.nodes.put(device, node);
         }
         linkAndHandle(s, false);
-        for (SimLink link : s.links) {                           // a host close to its leaf; switches further apart
-            boolean host = ((Device) link.getSource().getData()).kind == Kind.HOST || ((Device) link.getTarget().getData()).kind == Kind.HOST;
+        for (SimLink<Node> link : s.links) {                     // a host close to its leaf; switches further apart
+            boolean host = link.getSource().getData().kind == Kind.HOST || link.getTarget().getData().kind == Kind.HOST;
             link.distance(host ? 7 : 14);
         }
         s.fitted = false;
-        s.sim.nodes(new ArrayList<SimNode>(s.nodes.values()))
-             .force("links", new LinkForce(s.links))
+        s.sim.bodies(new ArrayList<Node>(s.nodes.values()))
+             .force("links", new LinkForce<Node>(s.links))
              .force("repel", new ManyBodyForce().strength(-15).distanceMax(30))
-             .force("centre", new CenterForce(0, 0))
+             .force("centre", new CenterForce(MIDDLE))
              .force("collide", new CollideForce())
              .force("ring", null)
              .force("sectors", null)
@@ -471,47 +497,52 @@ public class ForceLayoutDemo {
     }
 
     /**
-     * The centre and its neighbours: the centre pinned in the middle, the neighbours on a ring, a sector for each
-     * group (rack, or what it is). A device already on show keeps its place - and stays sticky - if that place is in
-     * its sector; a new one starts in its own: names can't pass each other round the ring (CollideForce), so one
-     * started elsewhere would stay.
+     * The centre and its neighbours: the centre held in the middle, the neighbours on a ring, a sector for each group
+     * (rack, or what it is). A device already on show keeps its place - and stays kept - if that place is in its
+     * sector; a new one starts in its own: names can't pass each other round the ring (CollideForce), so one started
+     * elsewhere would stay.
      */
     static void walkTo(Shown s, Device centre) {
-        Map<Device, SimNode> was = new LinkedHashMap<Device, SimNode>(s.nodes);
-        SimNode oldCentreNode = was.get(centre);
-        double dx = oldCentreNode == null ? 0 : oldCentreNode.getX();
-        double dy = oldCentreNode == null ? 0 : oldCentreNode.getY();
+        Map<Device, Node> was = new LinkedHashMap<Device, Node>(s.nodes);
+        Node oldCentreNode = was.get(centre);
+        Vec2<?> shift = oldCentreNode == null ? MIDDLE : oldCentreNode.where();     // the new centre goes to the middle
         s.centre = centre;
         s.nodes.clear();
 
         List<String> groups = new ArrayList<String>(new TreeSet<String>(groupsOf(s, centre)));
-        SimNode hub = new SimNode(0, 0).pin(0, 0).setData(centre);
+        Node hub = new Node(centre, MIDDLE);
+        hub.setPinnedAt(MIDDLE);
+        s.kept.remove(centre);
         s.nodes.put(centre, hub);
         Random random = new Random(centre.name.hashCode());
+        Set<Device> stillKept = new HashSet<Device>();
         for (Device device : s.topology.neighbours(centre)) {
             double sector = sector(groups, device.group());
-            SimNode before = was.get(device);
-            SimNode node;
-            if (before != null && near(Math.atan2(before.getY() - dy, before.getX() - dx), sector, Math.PI / groups.size())) {
-                node = new SimNode(before.getX() - dx, before.getY() - dy).setData(device);   // where it was, re-centred
-                if (before.isSticky()) {
-                    node.stick();
+            Node before = was.get(device);
+            Node node;
+            Vec2<?> recentred = before == null ? null : before.where().sub(shift);
+            if (recentred != null && near(Math.atan2(recentred.getY(), recentred.getX()), sector, Math.PI / groups.size())) {
+                node = new Node(device, recentred);                                 // where it was, re-centred
+                if (s.kept.contains(device)) {
+                    node.setPinnedAt(recentred);
+                    stillKept.add(device);
                 }
             } else {
                 double at = sector + (random.nextDouble() - 0.5) * 0.8;
-                node = new SimNode(RING * Math.cos(at), RING * Math.sin(at)).setData(device);
+                node = new Node(device, Vec2.xy((float) (RING * Math.cos(at)), (float) (RING * Math.sin(at))));
             }
             s.nodes.put(device, node);
         }
+        s.kept.retainAll(stillKept);
         if (s.selected != null) {
-            s.selected = s.nodes.get(s.deviceOf(s.selected));
+            s.selected = s.nodes.get(s.selected.getData());
         }
         linkAndHandle(s, true);
         s.fitted = false;
-        s.sim.nodes(new ArrayList<SimNode>(s.nodes.values()))
-             .force("links", new LinkForce(s.links).distance(RING))
-             .force("ring", new RadialForce(0, 0, (n) -> n == hub ? Double.NaN : RING).strength(0.3))
-             .force("sectors", new AngleForce(0, 0, (n) -> n == hub ? Double.NaN : sector(groups, ((Device) n.getData()).group())).strength(0.05))
+        s.sim.bodies(new ArrayList<Node>(s.nodes.values()))
+             .force("links", new LinkForce<Node>(s.links).distance(RING))
+             .force("ring", new RadialForce<Node>(MIDDLE, (n) -> n == hub ? Double.NaN : RING).strength(0.3f))
+             .force("sectors", new AngleForce<Node>(MIDDLE, (n) -> n == hub ? Double.NaN : sector(groups, n.getData().group())).strength(0.05f))
              .force("repel", new ManyBodyForce().strength(-10))
              .force("centre", null)
              .force("collide", new CollideForce())
@@ -521,11 +552,11 @@ public class ForceLayoutDemo {
     /** the corners of every name's box: what the view is fitted to, so no name is cut off */
     static List<Vec2<?>> corners(Shown s) {
         List<Vec2<?>> corners = new ArrayList<Vec2<?>>();
-        for (SimNode node : s.nodes.values()) {
-            double w = node.getWidth() / 2;
-            double h = node.getHeight();
-            corners.add(new Vec2.BaseVec2((float) (node.getX() - w), (float) (node.getY() - h)));
-            corners.add(new Vec2.BaseVec2((float) (node.getX() + w), (float) (node.getY() + h)));
+        for (Node node : s.nodes.values()) {
+            float w = node.getSize().getWidth() / 2;
+            float h = node.getSize().getHeight();
+            corners.add(node.where().add(-w, -h));
+            corners.add(node.where().add(w, h));
         }
         return corners;
     }
@@ -548,12 +579,12 @@ public class ForceLayoutDemo {
         return Math.abs(off) < within;
     }
 
-    /** a link for each pair on show (once each), and a handle for each node: what a click or drag finds it by */
+    /** a link for each pair on show (once each), and a handle for each body: what a click or drag finds it by */
     static void linkAndHandle(Shown s, boolean fromCentreOnly) {
         s.links.clear();
         s.byHandle.clear();
         s.handles.clear();
-        for (SimNode node : s.nodes.values()) {
+        for (Node node : s.nodes.values()) {
             Shape<?> handle = new RectangleShape(new Rectangle.Simple(0, 0, 1, 1));
             s.byHandle.put(handle, node);
             s.handles.put(node, handle);
@@ -564,7 +595,7 @@ public class ForceLayoutDemo {
                 Device a = on.get(i);
                 Device b = on.get(j);
                 if (s.topology.neighbours(a).contains(b)) {
-                    SimLink link = new SimLink(s.nodes.get(a), s.nodes.get(b));
+                    SimLink<Node> link = new SimLink<Node>(s.nodes.get(a), s.nodes.get(b));
                     if (fromCentreOnly && a != s.centre && b != s.centre) {
                         link.strength(0);                        // between two neighbours: drawn, but doesn't pull
                     }
@@ -580,7 +611,7 @@ public class ForceLayoutDemo {
         if (s == null || s.selected == null) {
             return s != null && s.scenario == Scenario.WALK ? " Click a dimmed device \n to walk to it " : " Click a device \n for its details ";
         }
-        Device device = s.deviceOf(s.selected);
+        Device device = s.selected.getData();
         List<String> names = new ArrayList<String>();
         for (Device n : s.topology.neighbours(device)) {
             names.add(n.name);
@@ -589,7 +620,7 @@ public class ForceLayoutDemo {
         StringBuilder sb = new StringBuilder();
         sb.append(' ').append(device.name).append(" \n");
         sb.append(' ').append(device.kind.name().toLowerCase()).append(device.rack == null ? "" : ", rack " + device.rack).append(" \n");
-        sb.append(' ').append(names.size()).append(" links").append(s.selected.isSticky() ? ", kept where dropped" : "").append(" \n");
+        sb.append(' ').append(names.size()).append(" links").append(s.isKept(s.selected) ? ", kept where dropped" : "").append(" \n");
         for (int i = 0; i < names.size() && i < 8; i++) {
             sb.append("   ").append(names.get(i)).append(" \n");
         }
@@ -601,19 +632,17 @@ public class ForceLayoutDemo {
 
     static String statusOf(Shown s) {
         StringBuilder sb = new StringBuilder(" ");
-        if (s.scenario == Scenario.WALK) {
-            for (Device d : s.trail) {
+        if (s.scenario == Scenario.WALK) {                      // the last steps: a status too wide isn't drawn
+            int from = Math.max(0, s.trail.size() - 3);
+            sb.append(from > 0 ? "... > " : "");
+            for (Device d : s.trail.subList(from, s.trail.size())) {
                 sb.append(d.name).append(" > ");
             }
             sb.append(s.centre.name).append("  ");
         }
         sb.append(s.nodes.size()).append(" of ").append(s.topology.links.size()).append(" devices  ");
-        int sticky = 0;
-        for (SimNode node : s.nodes.values()) {
-            sticky += node.isSticky() ? 1 : 0;
-        }
-        if (sticky > 0) {
-            sb.append(sticky).append(" kept  ");
+        if (!s.kept.isEmpty()) {
+            sb.append(s.kept.size()).append(" kept  ");
         }
         sb.append(s.sim.isSettled() ? "settled" : String.format("alpha %.2f", s.sim.getAlpha())).append(' ');
         return sb.toString();

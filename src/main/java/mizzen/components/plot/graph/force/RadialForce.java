@@ -4,54 +4,52 @@ import java.util.List;
 import java.util.Random;
 import java.util.function.ToDoubleFunction;
 
+import mizzen.geom.position.Vec2;
+
 /**
- * Pulls each node toward a circle around x, y - toward or away from the centre, never around it - as d3's
- * forceRadial does. The radius is the node's own, so neighbours can go on one ring and the centre stay at 0.
+ * Pulls each body toward a circle round a centre - toward or away from the centre, never round it - as d3's
+ * forceRadial does. The radius is the body's own, so neighbours can go on one ring and the centre stay at 0.
  * <pre>
- *     new RadialForce(0, 0, (node) -> node == hub ? 0 : 20)
+ *     new RadialForce&lt;ForceBody.Simple&lt;Device&gt;&gt;(Vec2.xy(0, 0), (b) -&gt; b.getData() == hub ? Double.NaN : 20)
  * </pre>
- * A radius of NaN leaves that node alone. Strength is the part of the way it goes each tick (at full heat).
+ * A radius of NaN leaves that body alone. Strength is the part of the way it goes each tick (at full heat).
  */
-public class RadialForce implements Force {
+public class RadialForce<B extends ForceBody> implements Force<B> {
 
-    private final double x;
-    private final double y;
-    private final ToDoubleFunction<SimNode> radius;
-    private double strength = 0.1;
-    private List<SimNode> nodes;
+    private final Vec2<?> centre;
+    private final ToDoubleFunction<? super B> radius;
+    private float strength = 0.1f;
+    private List<? extends B> bodies;
 
-    public RadialForce(double x, double y, ToDoubleFunction<SimNode> radius) {
-        this.x = x;
-        this.y = y;
+    public RadialForce(Vec2<?> centre, ToDoubleFunction<? super B> radius) {
+        this.centre = centre;
         this.radius = radius;
     }
 
-    public RadialForce strength(double strength) {
+    public RadialForce<B> strength(float strength) {
         this.strength = strength;
         return this;
     }
 
     @Override
-    public void init(List<SimNode> nodes, Random random) {
-        this.nodes = nodes;
+    public void init(List<? extends B> bodies, Random random) {
+        this.bodies = bodies;
     }
 
     @Override
-    public void apply(double alpha) {
-        for (SimNode node : nodes) {
-            double wanted = radius.applyAsDouble(node);
+    public void apply(float alpha) {
+        for (B body : bodies) {
+            double wanted = radius.applyAsDouble(body);
             if (Double.isNaN(wanted)) {
                 continue;
             }
-            double dx = node.x - x;
-            double dy = node.y - y;
-            if (dx == 0 && dy == 0) {
-                dx = 1e-6;
+            Vec2<?> out = body.where().sub(centre);
+            if (out.getX() == 0 && out.getY() == 0) {
+                out = Vec2.xy(1e-6f, 0);
             }
-            double r = Math.sqrt(dx * dx + dy * dy);
-            double k = (wanted - r) * strength * alpha / r;
-            node.vx += dx * k;
-            node.vy += dy * k;
+            float r = out.magnitude();
+            float k = (float) (wanted - r) * strength * alpha / r;
+            body.setVelocity(body.getVelocity().offsetAdd(out.mul(k)));
         }
     }
 }

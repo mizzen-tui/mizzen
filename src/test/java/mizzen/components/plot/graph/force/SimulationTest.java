@@ -5,18 +5,39 @@ import java.util.Arrays;
 import java.util.List;
 
 import junit.framework.TestCase;
+import mizzen.events.ConditionalEventHandler;
+import mizzen.events.EventBus;
+import mizzen.events.EventHandlerContainer;
+import mizzen.events.OnIdleEventEventHandler;
+import mizzen.events.TerminalEvent;
+import mizzen.geom.Dimension2D;
+import mizzen.geom.position.Vec2;
 
-/** the force simulation on plain numbers: each force alone, then a device and its neighbours in sectors */
+/** the force simulation on plain numbers: each force alone, the loop on the bus, then a device and its neighbours */
 public class SimulationTest extends TestCase {
 
-    private static double distance(SimNode a, SimNode b) {
-        return Math.hypot(a.getX() - b.getX(), a.getY() - b.getY());
+    private static final Vec2<?> ORIGIN = Vec2.xy(0, 0);
+
+    private static ForceBody.Simple<Integer> body(float x, float y) {
+        return new ForceBody.Simple<Integer>(0, Vec2.xy(x, y));
+    }
+
+    private static float distance(ForceBody a, ForceBody b) {
+        return a.where().sub(b.where()).magnitude();
+    }
+
+    private static float x(ForceBody b) {
+        return b.where().getX();
+    }
+
+    private static float y(ForceBody b) {
+        return b.where().getY();
     }
 
     /** it starts hot and cools to settled in about 300 ticks, as d3 does */
     public void testItCoolsAndSettles() {
-        Simulation sim = new Simulation(Arrays.asList(new SimNode(0, 0)));
-        assertEquals(1.0, sim.getAlpha());
+        Simulation<ForceBody> sim = new Simulation<ForceBody>(Arrays.asList(body(0, 0)));
+        assertEquals(1f, sim.getAlpha());
         int ticks = 0;
         while (!sim.isSettled()) {
             sim.tick();
@@ -27,50 +48,51 @@ public class SimulationTest extends TestCase {
 
     /** held warm (a drag): it doesn't settle; let go, it cools again */
     public void testAlphaTargetHoldsItWarm() {
-        Simulation sim = new Simulation(Arrays.asList(new SimNode(0, 0))).alphaTarget(0.3);
+        Simulation<ForceBody> sim = new Simulation<ForceBody>(Arrays.asList(body(0, 0))).alphaTarget(0.3f);
         sim.settle(1000);
         assertFalse(sim.isSettled());
-        assertEquals(0.3, sim.getAlpha(), 0.01);
+        assertEquals(0.3f, sim.getAlpha(), 0.01f);
         sim.alphaTarget(0).settle(1000);
         assertTrue(sim.isSettled());
     }
 
-    /** nodes without a place go on a spiral: none on top of another */
-    public void testUnplacedNodesAreSpreadOut() {
-        List<SimNode> nodes = new ArrayList<SimNode>();
+    /** spiral: bodies placed round a centre, none on top of another */
+    public void testSpiralSpreadsBodiesOut() {
+        List<ForceBody> bodies = new ArrayList<ForceBody>();
         for (int i = 0; i < 20; i++) {
-            nodes.add(new SimNode());
+            bodies.add(body(0, 0));
         }
-        new Simulation(nodes);
-        for (int i = 0; i < nodes.size(); i++) {
-            for (int j = i + 1; j < nodes.size(); j++) {
-                assertTrue(i + " and " + j, distance(nodes.get(i), nodes.get(j)) > 1);
+        Simulation.spiral(bodies, Vec2.xy(5, 5), 10);
+        for (int i = 0; i < bodies.size(); i++) {
+            for (int j = i + 1; j < bodies.size(); j++) {
+                assertTrue(i + " and " + j, distance(bodies.get(i), bodies.get(j)) > 1);
             }
         }
     }
 
-    /** a link pulls two far nodes to its distance, and pushes two close ones out to it */
+    /** a link pulls two far bodies to its distance, and pushes two close ones out to it */
     public void testALinkSettlesAtItsDistance() {
-        SimNode a = new SimNode(0, 0);
-        SimNode b = new SimNode(100, 0);
-        new Simulation(Arrays.asList(a, b))
-                .force("links", new LinkForce(Arrays.asList(new SimLink(a, b))).distance(20))
+        ForceBody.Simple<Integer> a = body(0, 0);
+        ForceBody.Simple<Integer> b = body(100, 0);
+        new Simulation<ForceBody.Simple<Integer>>(Arrays.asList(a, b))
+                .force("links", new LinkForce<ForceBody.Simple<Integer>>(Arrays.asList(new SimLink<ForceBody.Simple<Integer>>(a, b))).distance(20))
                 .settle(1000);
         assertEquals(20, distance(a, b), 0.5);
 
-        SimNode c = new SimNode(0, 0);
-        SimNode d = new SimNode(1, 0);
-        new Simulation(Arrays.asList(c, d))
-                .force("links", new LinkForce(Arrays.asList(new SimLink(c, d).distance(15))))
+        ForceBody.Simple<Integer> c = body(0, 0);
+        ForceBody.Simple<Integer> d = body(1, 0);
+        new Simulation<ForceBody.Simple<Integer>>(Arrays.asList(c, d))
+                .force("links", new LinkForce<ForceBody.Simple<Integer>>(Arrays.asList(new SimLink<ForceBody.Simple<Integer>>(c, d).distance(15))))
                 .settle(1000);
         assertEquals("its own distance", 15, distance(c, d), 0.5);
     }
 
-    /** a link to a node the simulation doesn't have is a mistake, said on the next tick */
-    public void testALinkToAMissingNodeFails() {
-        SimNode a = new SimNode(0, 0);
-        SimNode stranger = new SimNode(5, 5);
-        Simulation sim = new Simulation(Arrays.asList(a)).force("links", new LinkForce(Arrays.asList(new SimLink(a, stranger))));
+    /** a link to a body the simulation doesn't have is a mistake, said on the next tick */
+    public void testALinkToAMissingBodyFails() {
+        ForceBody.Simple<Integer> a = body(0, 0);
+        ForceBody.Simple<Integer> stranger = body(5, 5);
+        Simulation<ForceBody.Simple<Integer>> sim = new Simulation<ForceBody.Simple<Integer>>(Arrays.asList(a))
+                .force("links", new LinkForce<ForceBody.Simple<Integer>>(Arrays.asList(new SimLink<ForceBody.Simple<Integer>>(a, stranger))));
         try {
             sim.tick();
             fail();
@@ -79,155 +101,176 @@ public class SimulationTest extends TestCase {
         }
     }
 
+    /** bodies and links changed together, in either order: a linked body removed, then one added */
+    public void testChangingBodiesAndLinksTogether() {
+        ForceBody.Simple<Integer> hub = body(0, 0);
+        ForceBody.Simple<Integer> a = body(5, 0);
+        ForceBody.Simple<Integer> b = body(0, 5);
+        LinkForce<ForceBody.Simple<Integer>> links = new LinkForce<ForceBody.Simple<Integer>>(Arrays.asList(
+                new SimLink<ForceBody.Simple<Integer>>(hub, a), new SimLink<ForceBody.Simple<Integer>>(hub, b)));
+        Simulation<ForceBody.Simple<Integer>> sim = new Simulation<ForceBody.Simple<Integer>>(Arrays.asList(hub, a, b)).force("links", links);
+        sim.tick();
+        sim.bodies(Arrays.asList(hub, a));                         // b gone: the links still name it, until ...
+        links.links(Arrays.asList(new SimLink<ForceBody.Simple<Integer>>(hub, a)));
+        sim.tick();
+        ForceBody.Simple<Integer> c = body(-5, 0);
+        links.links(Arrays.asList(new SimLink<ForceBody.Simple<Integer>>(hub, a), new SimLink<ForceBody.Simple<Integer>>(hub, c)));
+        sim.bodies(Arrays.asList(hub, a, c));
+        sim.tick();
+    }
+
     /** a hub with many links barely moves; its leaves come to it */
     public void testAHubStaysPutWhileItsLeavesCome() {
-        SimNode hub = new SimNode(0, 0);
-        List<SimNode> nodes = new ArrayList<SimNode>(Arrays.asList(hub));
-        List<SimLink> links = new ArrayList<SimLink>();
+        ForceBody.Simple<Integer> hub = body(0, 0);
+        List<ForceBody.Simple<Integer>> bodies = new ArrayList<ForceBody.Simple<Integer>>(Arrays.asList(hub));
+        List<SimLink<ForceBody.Simple<Integer>>> links = new ArrayList<SimLink<ForceBody.Simple<Integer>>>();
         for (int i = 0; i < 8; i++) {
             double angle = i * Math.PI / 4;
-            SimNode leaf = new SimNode(80 * Math.cos(angle), 80 * Math.sin(angle) + 3);
-            nodes.add(leaf);
-            links.add(new SimLink(hub, leaf));
+            ForceBody.Simple<Integer> leaf = body((float) (80 * Math.cos(angle)), (float) (80 * Math.sin(angle) + 3));
+            bodies.add(leaf);
+            links.add(new SimLink<ForceBody.Simple<Integer>>(hub, leaf));
         }
-        new Simulation(nodes).force("links", new LinkForce(links).distance(10)).settle(1000);
-        assertTrue("the hub: " + hub, Math.hypot(hub.getX(), hub.getY()) < 5);
-        for (SimNode leaf : nodes.subList(1, nodes.size())) {
+        new Simulation<ForceBody.Simple<Integer>>(bodies).force("links", new LinkForce<ForceBody.Simple<Integer>>(links).distance(10)).settle(1000);
+        assertTrue("the hub: " + hub, hub.where().magnitude() < 5);
+        for (ForceBody leaf : bodies.subList(1, bodies.size())) {
             assertEquals(10, distance(hub, leaf), 1);
         }
     }
 
-    /** many-body pushes two close nodes apart */
+    /** many-body pushes two close bodies apart */
     public void testManyBodyPushesApart() {
-        SimNode a = new SimNode(0, 0);
-        SimNode b = new SimNode(1, 0);
-        new Simulation(Arrays.asList(a, b)).force("repel", new ManyBodyForce()).settle(1000);
+        ForceBody a = body(0, 0);
+        ForceBody b = body(1, 0);
+        new Simulation<ForceBody>(Arrays.asList(a, b)).force("repel", new ManyBodyForce()).settle(1000);
         assertTrue(distance(a, b) > 10);
     }
 
     /** centring slides the whole graph so its middle is at the centre, keeping its shape */
     public void testCenterKeepsTheShape() {
-        SimNode a = new SimNode(10, 10);
-        SimNode b = new SimNode(20, 10);
-        new Simulation(Arrays.asList(a, b)).force("centre", new CenterForce(0, 0)).tick();
-        assertEquals(-5, a.getX(), 1e-9);
-        assertEquals(5, b.getX(), 1e-9);
-        assertEquals(0, a.getY(), 1e-9);
+        ForceBody a = body(10, 10);
+        ForceBody b = body(20, 10);
+        new Simulation<ForceBody>(Arrays.asList(a, b)).force("centre", new CenterForce(ORIGIN)).tick();
+        assertEquals(-5, x(a), 1e-5);
+        assertEquals(5, x(b), 1e-5);
+        assertEquals(0, y(a), 1e-5);
     }
 
-    /** radial pulls nodes onto their own circles: the leaves on the ring, the hub (radius 0) to the centre */
-    public void testRadialPutsNodesOnTheirRing() {
-        SimNode hub = new SimNode(3, 3);
-        List<SimNode> nodes = new ArrayList<SimNode>(Arrays.asList(hub));
+    /** radial pulls bodies onto their own circles: the leaves on the ring, the hub (radius 0) to the centre */
+    public void testRadialPutsBodiesOnTheirRing() {
+        ForceBody.Simple<Integer> hub = body(3, 3);
+        List<ForceBody.Simple<Integer>> bodies = new ArrayList<ForceBody.Simple<Integer>>(Arrays.asList(hub));
         for (int i = 0; i < 6; i++) {
-            nodes.add(new SimNode(i - 3, 2 * i - 5));
+            bodies.add(body(i - 3, 2 * i - 5));
         }
-        new Simulation(nodes)
-                .force("ring", new RadialForce(0, 0, (node) -> node == hub ? 0 : 20))
+        new Simulation<ForceBody.Simple<Integer>>(bodies)
+                .force("ring", new RadialForce<ForceBody.Simple<Integer>>(ORIGIN, (b) -> b == hub ? 0 : 20))
                 .settle(1000);
-        assertTrue("the hub at the centre: " + hub, Math.hypot(hub.getX(), hub.getY()) < 2);
-        for (SimNode leaf : nodes.subList(1, nodes.size())) {
-            assertEquals(20, Math.hypot(leaf.getX(), leaf.getY()), 2);
+        assertTrue("the hub at the centre: " + hub, hub.where().magnitude() < 2);
+        for (ForceBody leaf : bodies.subList(1, bodies.size())) {
+            assertEquals(20, leaf.where().magnitude(), 2);
         }
     }
 
-    /** angle turns a node round to its own angle, the short way, keeping its distance roughly */
-    public void testAngleTurnsANodeToItsAngle() {
-        SimNode node = new SimNode(20, 0);                                // at angle 0
-        new Simulation(Arrays.asList(node))
-                .force("ring", new RadialForce(0, 0, (n) -> 20))
-                .force("angle", new AngleForce(0, 0, (n) -> -Math.PI * 3 / 4))
+    /** angle turns a body round to its own angle, the short way, keeping its distance roughly */
+    public void testAngleTurnsABodyToItsAngle() {
+        ForceBody.Simple<Integer> b = body(20, 0);                        // at angle 0
+        new Simulation<ForceBody.Simple<Integer>>(Arrays.asList(b))
+                .force("ring", new RadialForce<ForceBody.Simple<Integer>>(ORIGIN, (n) -> 20))
+                .force("angle", new AngleForce<ForceBody.Simple<Integer>>(ORIGIN, (n) -> -Math.PI * 3 / 4))
                 .settle(1000);
-        assertEquals(-Math.PI * 3 / 4, Math.atan2(node.getY(), node.getX()), 0.05);
-        assertEquals(20, Math.hypot(node.getX(), node.getY()), 1);
+        assertEquals(-Math.PI * 3 / 4, Math.atan2(y(b), x(b)), 0.05);
+        assertEquals(20, b.where().magnitude(), 1);
     }
 
     /** boxes that overlap are pushed apart the short way: two labels side by side end up apart */
     public void testCollideSeparatesBoxes() {
-        SimNode a = new SimNode(0, 0).size(8, 1);
-        SimNode b = new SimNode(3, 0.2).size(8, 1);
-        new Simulation(Arrays.asList(a, b)).force("collide", new CollideForce()).settle(1000);
-        boolean apartAcross = Math.abs(a.getX() - b.getX()) >= 8 - 0.05;
-        boolean apartUpDown = Math.abs(a.getY() - b.getY()) >= 1 - 0.05;
-        assertTrue(a + " " + b, apartAcross || apartUpDown);
-        assertTrue("the short way: up and down", apartUpDown);
+        ForceBody a = body(0, 0).size(new Dimension2D.Simple(8, 1));
+        ForceBody b = body(3, 0.2f).size(new Dimension2D.Simple(8, 1));
+        new Simulation<ForceBody>(Arrays.asList(a, b)).force("collide", new CollideForce()).settle(1000);
+        assertTrue("the short way: up and down " + a + " " + b, Math.abs(y(a) - y(b)) >= 1 - 0.05);
     }
 
-    /** a pinned node stays exactly where pinned; the others move round it */
-    public void testAPinnedNodeStays() {
-        SimNode pinned = new SimNode(0, 0).pin(5, 5);
-        SimNode other = new SimNode(5.5, 5);
-        new Simulation(Arrays.asList(pinned, other)).force("repel", new ManyBodyForce()).settle(1000);
-        assertEquals(5.0, pinned.getX());
-        assertEquals(5.0, pinned.getY());
-        assertTrue(distance(pinned, other) > 10);
-        pinned.unpin();
-        assertFalse(pinned.isPinned());
-    }
-
-    /** nodes and links changed together, in either order: removing a linked node, then adding one */
-    public void testChangingNodesAndLinksTogether() {
-        SimNode hub = new SimNode(0, 0);
-        SimNode a = new SimNode(5, 0);
-        SimNode b = new SimNode(0, 5);
-        Simulation sim = new Simulation(Arrays.asList(hub, a, b))
-                .force("links", new LinkForce(Arrays.asList(new SimLink(hub, a), new SimLink(hub, b))));
-        sim.tick();
-        sim.nodes(Arrays.asList(hub, a));                           // b gone: the old links still name it, until ...
-        sim.force("links", new LinkForce(Arrays.asList(new SimLink(hub, a))));
-        sim.tick();
-        SimNode c = new SimNode(-5, 0);
-        sim.force("links", new LinkForce(Arrays.asList(new SimLink(hub, a), new SimLink(hub, c))));   // c not yet a node
-        sim.nodes(Arrays.asList(hub, a, c));
-        sim.tick();
-    }
-
-    /** a node the user placed (stick) stays there whatever the forces do, until released */
-    public void testAStickyNodeStaysWhereItWasPut() {
-        SimNode placed = new SimNode(7, -3).stick();
-        SimNode other = new SimNode(7.5, -3);
-        Simulation sim = new Simulation(Arrays.asList(placed, other))
-                .force("repel", new ManyBodyForce())
-                .force("centre", new CenterForce(0, 0).strength(0))
-                .force("pull", new RadialForce(0, 0, (n) -> 0));
+    /** a held body stays exactly where held; the others move round it; let go, the forces take it */
+    public void testAHeldBodyStays() {
+        ForceBody held = body(0, 0);
+        held.setPinnedAt(Vec2.xy(5, 5));
+        ForceBody other = body(5.5f, 5);
+        Simulation<ForceBody> sim = new Simulation<ForceBody>(Arrays.asList(held, other)).force("repel", new ManyBodyForce());
         sim.settle(1000);
-        assertEquals(7.0, placed.getX());
-        assertEquals(-3.0, placed.getY());
-        assertTrue(placed.isSticky());
+        assertEquals(5f, x(held));
+        assertEquals(5f, y(held));
+        assertTrue(distance(held, other) > 10);
+        held.setPinnedAt(null);
         sim.reheat().settle(1000);
-        assertEquals("a reheat doesn't undo it", 7.0, placed.getX());
-        placed.release();
-        assertFalse(placed.isSticky());
-        assertFalse(placed.isPinned());
-        sim.reheat().settle(1000);
-        assertTrue("released: the forces take it", Math.abs(placed.getX() - 7) > 1);
+        assertTrue("let go: pushed off", Math.abs(x(held) - 5) > 1 || Math.abs(y(held) - 5) > 1);
     }
 
-    /** the same nodes and forces give the same layout every run (ties broken by a seeded random) */
+    /** where every body is, as Vec2s: what plot.fitTo and pen.points take */
+    public void testPositions() {
+        Simulation<ForceBody> sim = new Simulation<ForceBody>(Arrays.asList(body(1, 2), body(3, 4)));
+        assertEquals(3f, sim.positions().get(1).getX());
+        assertEquals(4f, sim.positions().get(1).getY());
+    }
+
+    /** on the bus: watchers told after each tick; settled, the end watchers told and it takes itself off the bus */
+    public void testOnTheBusItTicksUntilItSettles() {
+        List<OnIdleEventEventHandler> onBus = new ArrayList<OnIdleEventEventHandler>();
+        EventBus bus = new EventBus.STUBBED() {
+            @Override
+            public EventBus appendIdleEventHandler(OnIdleEventEventHandler handler) {
+                onBus.add(handler);
+                return this;
+            }
+
+            @Override
+            public EventHandlerContainer removeEventHandler(ConditionalEventHandler handler) {
+                onBus.remove(handler);
+                return this;
+            }
+        };
+        Simulation<ForceBody> sim = new Simulation<ForceBody>(Arrays.asList(body(0, 0), body(1, 0))).force("repel", new ManyBodyForce());
+        int[] ticks = { 0 };
+        int[] ends = { 0 };
+        sim.onTick((te) -> ticks[0]++);
+        sim.onEnd((te) -> ends[0]++);
+        sim.start(bus);
+        sim.start(bus);
+        assertEquals("on the bus once", 1, onBus.size());
+        TerminalEvent<Object> idle = new TerminalEvent<Object>(this, TerminalEvent.TYPE.TIMER, null);
+        while (sim.isRunning()) {
+            sim.step(idle);
+        }
+        assertTrue("about 300 ticks: " + ticks[0], ticks[0] > 250 && ticks[0] < 350);
+        assertEquals(1, ends[0]);
+        assertTrue("off the bus", onBus.isEmpty());
+        sim.reheat(0.5f);
+        assertEquals("reheated: on the bus again", 1, onBus.size());
+    }
+
+    /** the same bodies and forces give the same layout every run */
     public void testTheSameEveryRun() {
         assertEquals(egoLayout(), egoLayout());
     }
 
     /**
-     * A device and its neighbours in sectors by group: the device pinned at the centre, twelve neighbours in three
+     * A device and its neighbours in sectors by group: the device held at the centre, twelve neighbours in three
      * groups. Each ends on the ring, inside its group's third of the circle, and no two labels overlap.
      */
     public void testADeviceAndItsNeighboursInSectors() {
-        List<SimNode> nodes = ego();
-        SimNode hub = nodes.get(0);
-        assertEquals(0.0, hub.getX());
-        for (SimNode leaf : nodes.subList(1, nodes.size())) {
-            int group = leaf.<Integer>getData();
-            double angle = Math.atan2(leaf.getY(), leaf.getX());
+        List<ForceBody.Simple<Integer>> bodies = ego();
+        assertEquals(0f, x(bodies.get(0)));
+        for (ForceBody.Simple<Integer> leaf : bodies.subList(1, bodies.size())) {
+            int group = leaf.getData();
+            double angle = Math.atan2(y(leaf), x(leaf));
             double off = Math.abs(Math.atan2(Math.sin(angle - sector(group)), Math.cos(angle - sector(group))));
             assertTrue("group " + group + " at " + leaf + ": in its third", off < Math.PI / 3);
-            assertEquals("on the ring: " + leaf, 20, Math.hypot(leaf.getX(), leaf.getY()), 4);
+            assertEquals("on the ring: " + leaf, 20, leaf.where().magnitude(), 4);
         }
-        for (int i = 1; i < nodes.size(); i++) {
-            for (int j = i + 1; j < nodes.size(); j++) {
-                SimNode a = nodes.get(i);
-                SimNode b = nodes.get(j);
-                boolean apart = Math.abs(a.getX() - b.getX()) >= 6 - 0.3 || Math.abs(a.getY() - b.getY()) >= 1 - 0.3;
+        for (int i = 1; i < bodies.size(); i++) {
+            for (int j = i + 1; j < bodies.size(); j++) {
+                ForceBody a = bodies.get(i);
+                ForceBody b = bodies.get(j);
+                boolean apart = Math.abs(x(a) - x(b)) >= 6 - 0.3 || Math.abs(y(a) - y(b)) >= 1 - 0.3;
                 assertTrue(i + " " + a + " and " + j + " " + b + " overlap", apart);
             }
         }
@@ -237,33 +280,35 @@ public class SimulationTest extends TestCase {
         return group * 2 * Math.PI / 3;
     }
 
-    private static List<SimNode> ego() {
-        SimNode hub = new SimNode(0, 0).pin(0, 0).size(8, 1);
-        List<SimNode> nodes = new ArrayList<SimNode>(Arrays.asList(hub));
-        List<SimLink> links = new ArrayList<SimLink>();
+    private static List<ForceBody.Simple<Integer>> ego() {
+        ForceBody.Simple<Integer> hub = new ForceBody.Simple<Integer>(-1, ORIGIN).size(new Dimension2D.Simple(8, 1));
+        hub.setPinnedAt(ORIGIN);
+        List<ForceBody.Simple<Integer>> bodies = new ArrayList<ForceBody.Simple<Integer>>(Arrays.asList(hub));
+        List<SimLink<ForceBody.Simple<Integer>>> links = new ArrayList<SimLink<ForceBody.Simple<Integer>>>();
         for (int i = 0; i < 12; i++) {
             // placed in its own wedge to start, as a view does: labels can't pass each other round the ring (collide),
             // so a neighbour started in another group's wedge would stay there; the forces only tidy
             int group = i % 3;
             double start = sector(group) + (i / 3 - 1.5) * 0.2;
-            SimNode leaf = new SimNode(20 * Math.cos(start), 20 * Math.sin(start)).size(6, 1).setData(group);
-            nodes.add(leaf);
-            links.add(new SimLink(hub, leaf));
+            ForceBody.Simple<Integer> leaf = new ForceBody.Simple<Integer>(group,
+                    Vec2.xy((float) (20 * Math.cos(start)), (float) (20 * Math.sin(start)))).size(new Dimension2D.Simple(6, 1));
+            bodies.add(leaf);
+            links.add(new SimLink<ForceBody.Simple<Integer>>(hub, leaf));
         }
-        new Simulation(nodes)
-                .force("links", new LinkForce(links).distance(20))
-                .force("ring", new RadialForce(0, 0, (n) -> n == hub ? Double.NaN : 20).strength(0.3))
-                .force("sectors", new AngleForce(0, 0, (n) -> n == hub ? Double.NaN : sector(n.<Integer>getData())).strength(0.05))
+        new Simulation<ForceBody.Simple<Integer>>(bodies)
+                .force("links", new LinkForce<ForceBody.Simple<Integer>>(links).distance(20))
+                .force("ring", new RadialForce<ForceBody.Simple<Integer>>(ORIGIN, (b) -> b == hub ? Double.NaN : 20).strength(0.3f))
+                .force("sectors", new AngleForce<ForceBody.Simple<Integer>>(ORIGIN, (b) -> b == hub ? Double.NaN : sector(b.getData())).strength(0.05f))
                 .force("repel", new ManyBodyForce().strength(-10))
                 .force("collide", new CollideForce())
                 .settle(1000);
-        return nodes;
+        return bodies;
     }
 
     private static String egoLayout() {
         StringBuilder sb = new StringBuilder();
-        for (SimNode node : ego()) {
-            sb.append(node).append(' ');
+        for (ForceBody body : ego()) {
+            sb.append(body).append(' ');
         }
         return sb.toString();
     }
