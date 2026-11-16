@@ -74,8 +74,11 @@ public class SnapshotReportDemo {
         report.append("=== ascii only\n").append(new TextSnapshot(12, 48).asciiOnly().render(shapes())).append('\n');
         report.append("=== colours table\n").append(new TextSnapshot(8, 40).ansiColors().render(table())).append('\n');
         byte[] utf8 = report.toString().getBytes(StandardCharsets.UTF_8);      // as UTF-8 whatever the JVM's default: cron's may not be
-        if (args.length > 0) {
-            Files.write(Paths.get(args[0]), utf8);
+        // the file: the first argument that isn't a setting - name=value ones (theme=Dark, which the picture tools pass to
+        // every example) are TUIApp's; taken as a file name, theme=Legacy became a file of that name
+        String file = Stream.of(args).filter(a -> !a.contains("=")).findFirst().orElse(null);
+        if (file != null) {
+            Files.write(Paths.get(file), utf8);
         } else {
             System.out.write(utf8);
             System.out.flush();
