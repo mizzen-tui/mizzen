@@ -59,7 +59,8 @@ import mizzen.textsegments.IScreenLineSegmentsBuffer;
  * The mouse: onClick tells you which shape you clicked (the last drawn one under the mouse - tested
  * against the dots it drew, so what you see is what you click) and where, in your numbers;
  * draggable(shape) lets the user drag a shape - it moves in your numbers, so it stays put when the
- * window changes; panByDrag(true) makes a drag on empty space move the view. A press on a
+ * window changes; onDrag reports a drag on any other shape, for you to move what it stands for (a
+ * node of a force layout); panByDrag(true) makes a drag on empty space move the view. A press on a
  * draggable shape is also a click.
  * <p/>
  * After changing what onDraw draws (new data), call redraw() and request a canvas update.
@@ -90,6 +91,10 @@ public class PlotArea extends AbstractComponentWrappper<Component<?>> implements
     private Consumer<Pen> onDraw = (pen) -> { };
     private Theme drawnIn;                                         // the theme it was last plotted in
     private Consumer<Click> onClick = null;
+    private Consumer<Drag> onDrag = null;
+    private Shape<?> reporting;                                // the shape whose drag onDrag is told of; null: none
+    private Rectangle pressed;                                 // the dots under the last press: where a drag starts
+    private Vec2<?> reportedAt;
     private boolean xTickLabels = true;
     private boolean axisOverhang = true;
     private boolean xLabelAtCrossing = false;
@@ -128,6 +133,43 @@ public class PlotArea extends AbstractComponentWrappper<Component<?>> implements
 
         public Vec2<?> at() {
             return at;
+        }
+
+        public EventBus eventBus() {
+            return eventBus;
+        }
+    }
+
+    /**
+     * A drag on a shape that you move yourself (onDrag): which shape, where the mouse is in your numbers, and how
+     * far the drag has got - START (pressed on the shape and moved), MOVE (each move after), STOP (let go; at() is
+     * where it last was).
+     */
+    public static class Drag {
+        public enum Phase { START, MOVE, STOP }
+
+        private final Shape<?> shape;
+        private final Vec2<?> at;
+        private final Phase phase;
+        private final EventBus eventBus;
+
+        Drag(Shape<?> shape, Vec2<?> at, Phase phase, EventBus eventBus) {
+            this.shape = shape;
+            this.at = at;
+            this.phase = phase;
+            this.eventBus = eventBus;
+        }
+
+        public Shape<?> shape() {
+            return shape;
+        }
+
+        public Vec2<?> at() {
+            return at;
+        }
+
+        public Phase phase() {
+            return phase;
         }
 
         public EventBus eventBus() {
@@ -344,6 +386,25 @@ public class PlotArea extends AbstractComponentWrappper<Component<?>> implements
     /** the user can drag this shape (drawn with pen.draw); it moves in your numbers */
     public PlotArea draggable(Shape<?> shape) {
         draggable.putIfAbsent(shape, new PositionTransform.Translate(0f, 0f));
+        return this;
+    }
+
+    /**
+     * Drags you handle yourself: a drag that starts on a drawn shape (not one given to draggable) is reported - where
+     * the mouse is, in your numbers, as it goes - and nothing is moved for you. You move what the shape stands for;
+     * the plot is drawn again after each report. For things whose place is yours to keep, e.g. a node in a force
+     * layout, held where the mouse is while it is dragged:
+     * <pre>
+     *     plot.onDrag((drag) -> {
+     *         SimNode node = nodeOf.get(drag.shape());
+     *         if (drag.phase() == Drag.Phase.STOP) { node.unpin(); sim.alphaTarget(0); }
+     *         else { node.pin(drag.at().getX(), drag.at().getY()); sim.alphaTarget(0.3).reheat(0.3); }
+     *     });
+     * </pre>
+     * Shapes given to draggable, and panning on empty space (panByDrag), go on as before: they come first.
+     */
+    public PlotArea onDrag(Consumer<Drag> onDrag) {
+        this.onDrag = onDrag;
         return this;
     }
 
@@ -798,16 +859,14 @@ public class PlotArea extends AbstractComponentWrappper<Component<?>> implements
 
     @Override
     public void onClick(ApplicationMouseEvent e) {
-        if (onClick == null) {
-            return;
-        }
         // a click comes relative to this component: make it relative to the screen
         Position meOnCanvas = Component.UTIL.getCanvasOffsetFor(this);
         if (meOnCanvas == null || e.getMousePosition() == null) {
             return;
         }
         Rectangle under = dotsUnder(e.getMousePosition().offsetAdd(meOnCanvas));
-        if (under == null) {
+        pressed = under;                                          // a drag that follows starts here (onDragStart)
+        if (onClick == null || under == null) {
             return;
         }
         onClick.accept(new Click(shapeAt(under, false), middleOf(under), e.getEventBus()));
@@ -817,11 +876,23 @@ public class PlotArea extends AbstractComponentWrappper<Component<?>> implements
     public boolean onDragStart(ApplicationMouseEvent e) {
         dragging = null;
         panning = false;
-        Rectangle under = dotsUnder(e.getMousePosition());        // a drag comes relative to the screen
+        reporting = null;
+        // where the button went down, not where the first move got to: a quick drag is a move or two off the
+        // shape before it is reported as a drag (a drag comes relative to the screen)
+        Rectangle under = pressed != null ? pressed : dotsUnder(e.getMousePosition());
+        pressed = null;
         if (under == null) {
             return false;
         }
         Shape<?> shape = shapeAt(under, true);
+        if (shape == null && onDrag != null) {
+            shape = shapeAt(under, false);
+            if (shape != null) {                                  // a shape you move yourself: told, not moved
+                reporting = shape;
+                report(Drag.Phase.START, middleOf(under), e);
+                return true;
+            }
+        }
         if (shape == null) {
             if (!panByDrag) {
                 return false;
@@ -838,6 +909,12 @@ public class PlotArea extends AbstractComponentWrappper<Component<?>> implements
     @Override
     public boolean onDrag(ApplicationMouseEvent e) {
         Rectangle under = dotsUnder(e.getMousePosition());
+        if (reporting != null) {
+            if (under != null) {
+                report(Drag.Phase.MOVE, middleOf(under), e);
+            }
+            return true;
+        }
         if (panning && under != null) {
             Vec2<?> now = middleOf(under);                        // the grabbed point goes back under the mouse
             pan(panFrom.getX() - now.getX(), panFrom.getY() - now.getY());
@@ -855,10 +932,24 @@ public class PlotArea extends AbstractComponentWrappper<Component<?>> implements
 
     @Override
     public boolean onDragStop(ApplicationMouseEvent e) {
-        boolean was = dragging != null || panning;
+        boolean was = dragging != null || panning || reporting != null;
+        if (reporting != null) {
+            report(Drag.Phase.STOP, reportedAt, e);
+        }
         dragging = null;
         panning = false;
+        reporting = null;
         return was;
+    }
+
+    // tells onDrag, then draws again: what you moved shows where you put it
+    private void report(Drag.Phase phase, Vec2<?> at, ApplicationMouseEvent e) {
+        reportedAt = at;
+        onDrag.accept(new Drag(reporting, at, phase, e.getEventBus()));
+        redraw();
+        if (e.getEventBus() != null) {
+            e.getEventBus().raiseEvent(new RequestUpdateCanvasEvent(this));
+        }
     }
 
     // ---- focus ----------------------------------------------------------------------------------

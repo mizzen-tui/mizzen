@@ -143,4 +143,56 @@ public class PlotAreaTest extends TestCase {
         assertEquals("no minus zero", "0.0", PlotArea.label(-1e-12, 0.5));
         assertEquals("3", PlotArea.label(3, 1));
     }
+
+    /** a drag on a shape you move yourself (onDrag) is reported in your numbers - start, each move, stop - not done */
+    public void testADragOnAShapeIsReported() {
+        Shape<?> label = new RectangleShape(new Rectangle.Simple(0, 0, 1, 1));
+        java.util.List<String> heard = new java.util.ArrayList<String>();
+        double[] x = { 5 };
+        PlotArea area = new PlotArea(Colors.Gre, new Dimension.Simple(21, 21), RenderType.ASCII)
+                .showing(0, 20, 0, 20)
+                .onDraw((pen) -> pen.text(x[0], 10, "node", label));
+        area.onDrag((drag) -> {
+            heard.add(drag.phase() + " " + (drag.shape() == label) + String.format(" %.0f,%.0f", drag.at().getX(), drag.at().getY()));
+            x[0] = drag.at().getX();                                        // moved by its owner
+        });
+        area.redraw();
+        area.setCanvasOffset(Position.ZERO);                                 // on the canvas's top left: the mouse is in its cells
+        Position on = area.toGrid(5, 10);                                    // one dot a character: the cell
+        mizzen.supportfortesting.SyncEventLoop bus = new mizzen.supportfortesting.SyncEventLoop();
+        assertTrue(area.onDragStart(mizzen.events.mouse.MouseEventsForTesting.drag(on.getRow(), on.getCol(), bus)));
+        assertTrue(area.onDrag(mizzen.events.mouse.MouseEventsForTesting.drag(on.getRow(), on.getCol() + 4, bus)));
+        assertTrue(area.onDragStop(mizzen.events.mouse.MouseEventsForTesting.up(on.getRow(), on.getCol() + 4, bus)));
+        assertEquals("[START true 5,10, MOVE true 9,10, STOP true 9,10]", heard.toString());
+        assertSame("drawn where its owner put it", label, area.shapeAt(area.toGrid(9, 10)));
+    }
+
+    /** a quick drag: the press on the shape, the first move already off it - the drag still starts on the shape */
+    public void testADragStartsWhereTheButtonWentDown() {
+        Shape<?> label = new RectangleShape(new Rectangle.Simple(0, 0, 1, 1));
+        java.util.List<String> heard = new java.util.ArrayList<String>();
+        PlotArea area = new PlotArea(Colors.Gre, new Dimension.Simple(21, 21), RenderType.ASCII)
+                .showing(0, 20, 0, 20)
+                .onDraw((pen) -> pen.text(5, 10, "node", label));
+        area.onDrag((drag) -> heard.add(drag.phase() + " " + (drag.shape() == label)));
+        area.redraw();
+        area.setCanvasOffset(Position.ZERO);
+        Position on = area.toGrid(5, 10);
+        mizzen.supportfortesting.SyncEventLoop bus = new mizzen.supportfortesting.SyncEventLoop();
+        area.onClick(mizzen.events.mouse.MouseEventsForTesting.click(on.getRow(), on.getCol(), bus));
+        assertTrue(area.onDragStart(mizzen.events.mouse.MouseEventsForTesting.drag(on.getRow() + 3, on.getCol() - 2, bus)));
+        assertEquals("[START true]", heard.toString());
+    }
+
+    /** a drag on empty space is not reported: it pans, or does nothing */
+    public void testADragOnNothingIsNotReported() {
+        java.util.List<String> heard = new java.util.ArrayList<String>();
+        PlotArea area = area(21).onDraw((pen) -> pen.point(1, 1));
+        area.onDrag((drag) -> heard.add(drag.phase().toString()));
+        area.redraw();
+        area.setCanvasOffset(Position.ZERO);
+        mizzen.supportfortesting.SyncEventLoop bus = new mizzen.supportfortesting.SyncEventLoop();
+        assertFalse(area.onDragStart(mizzen.events.mouse.MouseEventsForTesting.drag(10, 15, bus)));
+        assertTrue(heard.isEmpty());
+    }
 }

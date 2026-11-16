@@ -36,6 +36,7 @@ import mizzen.events.TimedRequestedController;
 import mizzen.examples.form.FormTry;
 import mizzen.examples.form.FormTryByHand;
 import mizzen.examples.plot.OrbitsDemo;
+import mizzen.examples.plot.ForceLayoutDemo;
 import mizzen.examples.plot.PlotAreaDemo;
 import mizzen.examples.plot.TestCube;
 import mizzen.examples.plot.TestScale;
@@ -139,6 +140,7 @@ public class EmbeddedAppTest {
                         example("Sparkline", SparklineTest.class)),
                 group("Graphics",
                         example("Plot area", PlotAreaDemo.class),
+                        example("Force layout", ForceLayoutDemo.class),
                         example("Shapes", TestScale.class),
                         example("3D shapes", TestCube.class),
                         example("Sprites", TestSprites.class),
