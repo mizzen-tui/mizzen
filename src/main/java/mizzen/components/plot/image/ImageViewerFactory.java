@@ -686,7 +686,9 @@ public class ImageViewerFactory {
         blocksGrid.getPlotter().clearPlots();
         blocksGrid.clear();
 
-        Image image = resize(inputImage, blocksGrid.getGridRectangle());
+        // 2 x 2 dots a character, each twice as tall as wide: the image is widened to keep its proportions
+        int across = 2;
+        Image image = resize(inputImage, blocksGrid.getGridRectangle(), ASCII_ADJUST_TO_CONTAINER_SIZE_PRESERVE_ASPECT_RATIO);
 
         Rectangle imgSize = new ImageRectangleAdapter(image);
 
@@ -699,16 +701,16 @@ public class ImageViewerFactory {
 
         pxGrabber.grabPixels();
 
-        int charsWidth  = width ; // desiredImgSizeInCharacters.getWidth();
+        int charsWidth  = width / across; // desiredImgSizeInCharacters.getWidth();
         int charsHeight = height / 2; desiredImgSizeInCharacters.getHeight();
         int pixelLen = pixels.length;
 
         for (int charsRow = 0; charsRow < charsHeight; charsRow++) {
             for (int charsCol = 0; charsCol < charsWidth; charsCol++) {
                int gridRow = charsRow * 2;
-               int gridCol = charsCol * 1;
-               // iterate thru a 2x1 braille char generation
-               for (int gridColOffset = 0; gridColOffset<1; gridColOffset++) {
+               int gridCol = charsCol * across;
+               // the character's dots: 2 down, 2 across
+               for (int gridColOffset = 0; gridColOffset<across; gridColOffset++) {
                    for (int gridRowOffset = 0; gridRowOffset<2; gridRowOffset++) {
                        int curPixelRow = gridRow+gridRowOffset;
                        int curPixelCol = gridCol+gridColOffset;

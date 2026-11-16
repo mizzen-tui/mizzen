@@ -6,6 +6,7 @@ import mizzen.components.TextComponent;
 import mizzen.components.plot.blocks.BlocksGrid;
 import mizzen.components.plot.braille.BrailleGrid;
 import mizzen.components.plot.shape.Circle;
+import mizzen.components.plot.shape.Ellipse;
 import mizzen.controlcodes.color.Colors;
 import mizzen.events.OnIdleEventEventHandler;
 import mizzen.events.TerminalEvent;
@@ -30,7 +31,8 @@ public class SmallCanvasTest {
         BrailleGrid circle = new BrailleGrid(Colors.BBlu, 6, 11);
         new Circle(10, 10, 10).draw(circle.asPointPlotter());
         BlocksGrid ball = new BlocksGrid(Colors.BGre, 6, 11);
-        new Circle(5, 5, 5).setFilled(true).draw(ball.asPointPlotter());
+        // a blocks grid's dots are twice as tall as wide (2 x 2 a character): round is twice as many dots across
+        new Ellipse(10.5f, 5.5f, 21, 10.5f).setFilled(true).draw(ball.asPointPlotter());
 
         new TUIApp(args)
                 .setCanvasSize(16, 42)

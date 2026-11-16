@@ -207,7 +207,7 @@ public class ImageAnimatorComponent
                 imgSize =
                     new Dimension.Simple(
                         d.getHeight() * 2,
-                        d.getWidth());
+                        d.getWidth() * 2);
 
             } else if (
                 imageRenderRequest.getImageRenderType() ==

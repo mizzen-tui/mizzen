@@ -35,8 +35,8 @@ public interface GridContext {
     Position mapCharPositionToGridPosition(Position mousePosition);
 
     /**
-     * A grid by name, as games and settings give it: "braille", "block", or "simple" (also "ascii": one character a
-     * point); anything else is braille.
+     * A grid by name, as games and settings give it: "braille", "block", or "simple" (also "ascii": one character
+     * a point); anything else is braille.
      */
     public static GridContext getGridContextFromType(String gridContextType) {
         if ("block".equalsIgnoreCase(gridContextType)) {
@@ -52,7 +52,7 @@ public interface GridContext {
         return getGridContextFromType(renderType, Colors.Gre);
     }
 
-    /** BRAILLE: 2 x 4 dots a character; BLOCK: 1 x 2 (half blocks); ASCII: one character a point. Null is braille */
+    /** BRAILLE: 2 x 4 dots a character; BLOCK: 2 x 2 (quarter blocks); ASCII: one a point. Null: braille */
     public static GridContext getGridContextFromType(RenderType renderType, Color color) {
         if (RenderType.BLOCK.equals(renderType)) {
             return new BlocksGridContext(new BlocksGrid(color, Dimension.ZERO));

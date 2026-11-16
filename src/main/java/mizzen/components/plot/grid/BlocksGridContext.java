@@ -37,7 +37,7 @@ public class BlocksGridContext implements GridContext{
     @Override
     public Position mapCharPositionToGridPosition(Position charPosition) {
         int row = charPosition.getRow() * 2;
-        int col = charPosition.getCol();
+        int col = charPosition.getCol() * 2;
         return new Position.Simple(row, col);
     }
 

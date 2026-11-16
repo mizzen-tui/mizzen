@@ -26,7 +26,10 @@ public class BlocksGrid extends BoundedComponent<BlocksGrid>  implements ParentC
 
     Plotter plotter;
     Rectangle gridRectangle;
-
+    /**
+     * A grid of quarter blocks: each character 2 x 2 dots ('▘' '▞' '▙' ...), each dot half a character wide and half
+     * tall - so twice as tall as wide. A character shows two colours at most (BlocksUtils.BlocksPlot says which).
+     */
     public BlocksGrid(Color color, Dimension d) {
         super(color, d);
         this.plotter = new Plotter(color, new Dimension.Simple(d.getHeight(), d.getWidth()));
@@ -82,6 +85,7 @@ public class BlocksGrid extends BoundedComponent<BlocksGrid>  implements ParentC
     public Rectangle getGridRectangle() {
         return this.gridRectangle;
     }
+
     
     public void markAsDirty() {
         super.markAsDirty();
