@@ -1,5 +1,6 @@
 package mizzen.examples.plot.image;
 
+import mizzen.components.plot.RenderType;
 import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.Graphics2D;
@@ -97,7 +98,7 @@ public class ImageViewer {
                         imageRequest.setDesiredImgSizeInCharacters(plotterDimension);
                         imageRequest.setColorMap(ImageViewerFactory.rgbColorMapRCol);
                         imageRequest.setToPlotOrNot(ImageViewerFactory.PLOT_ALWAYS);
-                        imageRequest.setImageRenderType(ImageViewerFactory.IMAGE_RENDER_TYPE.BRAILLE);
+                        imageRequest.setImageRenderType(RenderType.BRAILLE);
                         imageRequest.setImageToView(getCircle(plotterDimension.getWidth()-4, plotterDimension.getHeight()-4));
 
                         ImageRenderer plotter;
@@ -166,7 +167,7 @@ public class ImageViewer {
 
                         formPanel.add(rgbMapperListBox);
 
-                        DropdownListBox<ImageViewerFactory.IMAGE_RENDER_TYPE> ddlbRenderType = new DropdownListBox<ImageViewerFactory.IMAGE_RENDER_TYPE>(ImageViewerFactory.imageRenderTypeOptions());
+                        DropdownListBox<RenderType> ddlbRenderType = new DropdownListBox<RenderType>(ImageViewerFactory.imageRenderTypeOptions());
                         ddlbRenderType.setSelected(0);
                         ddlbRenderType.setTitle("Render type");
                         formPanel.add(ddlbRenderType);

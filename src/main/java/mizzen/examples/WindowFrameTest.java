@@ -22,7 +22,7 @@ import mizzen.components.input.ListBox;
 import mizzen.components.input.MultiLineTextInput;
 import mizzen.components.plot.image.BufferedImageProvider;
 import mizzen.components.plot.image.ImageViewerFactory;
-import mizzen.components.plot.image.ImageViewerFactory.IMAGE_RENDER_TYPE;
+import mizzen.components.plot.RenderType;
 import mizzen.components.plot.image.ImageViewerFactory.RGBPlotPredicate;
 import mizzen.components.plot.image.ImageViewerFactory.RGBToAnsiColorControlCode;
 import mizzen.components.plot.image.ResizableImageViewer;
@@ -52,7 +52,7 @@ public class WindowFrameTest {
     
     static RGBPlotPredicate plotPredicate = ImageViewerFactory.PLOT_ALWAYS;
     static RGBToAnsiColorControlCode colorMapping = ImageViewerFactory.rgbColorMapDIRECT;
-    static IMAGE_RENDER_TYPE  renderType = ImageViewerFactory.IMAGE_RENDER_TYPE.BLOCK;
+    static RenderType  renderType = RenderType.BLOCK;
     
     private static void dumbArgsParse(String[] args) {
         if (args != null && Stream.of(args).anyMatch(a -> VeryBasicArgsHelper.isArgName(a, "HELP") || "-h".equals(a) || "-?".equals(a))) {

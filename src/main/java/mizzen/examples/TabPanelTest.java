@@ -1,5 +1,6 @@
 package mizzen.examples;
 
+import mizzen.components.plot.RenderType;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -157,7 +158,7 @@ public class TabPanelTest {
                 imageRequest.setDesiredImgSizeInCharacters(tabContext.getBounds());
                 imageRequest.setColorMap(ImageViewerFactory.rgbColorMapDIRECT);     // full colour blocks (as the dropdowns show)
                 imageRequest.setToPlotOrNot(ImageViewerFactory.PLOT_ALWAYS);
-                imageRequest.setImageRenderType(ImageViewerFactory.IMAGE_RENDER_TYPE.BLOCK);
+                imageRequest.setImageRenderType(RenderType.BLOCK);
                 Function<Dimension, Dimension> imgSizeCalculator = (size)-> new Dimension.Simple(Math.max(0, tabContext.getBounds().getHeight()-2), tabContext.getBounds().getWidth());   // none in a short tab
                 imageRequest.setDesiredImgSizeInCharacters(imgSizeCalculator.apply(tabContext.getBounds()));
                 try {
@@ -170,8 +171,8 @@ public class TabPanelTest {
                     HorizontalPanel drawingControlSettings = new HorizontalPanel(Colors.BBlu);
                     vp.add(drawingControlSettings);
                     
-                    DropdownListBox<ImageViewerFactory.IMAGE_RENDER_TYPE> imageRendererTypeDDLB = new DropdownListBox<ImageViewerFactory.IMAGE_RENDER_TYPE>(ImageViewerFactory.imageRenderTypeOptions());
-                    imageRendererTypeDDLB.setSelectedValue(ImageViewerFactory.IMAGE_RENDER_TYPE.BLOCK);
+                    DropdownListBox<RenderType> imageRendererTypeDDLB = new DropdownListBox<RenderType>(ImageViewerFactory.imageRenderTypeOptions());
+                    imageRendererTypeDDLB.setSelectedValue(RenderType.BLOCK);
                     imageRendererTypeDDLB.onChange((te) -> {
                         imageRequest.setImageRenderType(imageRendererTypeDDLB.getValue());
                     });
@@ -223,7 +224,7 @@ public class TabPanelTest {
                 imageViewer = new ResizableImageViewer(Colors.DEFAULT_COLOR, imgSizeCalculator.apply(tabContext.getBounds()),
                                                        new BufferedImageProvider.FromResource("/mizzen/examples/sampledata/images/earth-messenger.jpg"));
                 // a photo: full colour blocks (the dropdowns below show these settings)
-                imageViewer.setImageRenderType(ImageViewerFactory.IMAGE_RENDER_TYPE.BLOCK);
+                imageViewer.setImageRenderType(RenderType.BLOCK);
                 imageViewer.setColorMapping(ImageViewerFactory.rgbColorMapDIRECT);
                 imageViewer.setPlotPredicate(ImageViewerFactory.PLOT_ALWAYS);
                 vp.add(imageViewer);
@@ -231,8 +232,8 @@ public class TabPanelTest {
                 HorizontalPanel drawingControlSettings = new HorizontalPanel(Colors.BBlu);
                 vp.add(drawingControlSettings);
 
-                DropdownListBox<ImageViewerFactory.IMAGE_RENDER_TYPE> imageRendererTypeDDLB = new DropdownListBox<ImageViewerFactory.IMAGE_RENDER_TYPE>(ImageViewerFactory.imageRenderTypeOptions());
-                imageRendererTypeDDLB.setSelectedValue(ImageViewerFactory.IMAGE_RENDER_TYPE.BLOCK);
+                DropdownListBox<RenderType> imageRendererTypeDDLB = new DropdownListBox<RenderType>(ImageViewerFactory.imageRenderTypeOptions());
+                imageRendererTypeDDLB.setSelectedValue(RenderType.BLOCK);
                 imageRendererTypeDDLB.onChange((te) -> {
                     imageViewer.setImageRenderType(imageRendererTypeDDLB.getValue());
                     imageViewer.resizeImageAsynch(te.getEventBus(), new Dimension.Simple(imageViewer)); 

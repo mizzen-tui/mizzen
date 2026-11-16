@@ -1,5 +1,6 @@
 package mizzen.examples;
 
+import mizzen.components.plot.RenderType;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -389,7 +390,7 @@ public class TreeViewTest {
         frame.setBorder(true);
         frame.setTitle(title);
         ResizableImageViewer viewer = new ResizableImageViewer(Colors.DEFAULT_COLOR, imageSize, new BufferedImageProvider.Simple(picture));
-        viewer.setImageRenderType(ImageViewerFactory.IMAGE_RENDER_TYPE.BLOCK);
+        viewer.setImageRenderType(RenderType.BLOCK);
         viewer.setColorMapping(ImageViewerFactory.rgbColorMapDIRECT);
         viewer.setPlotPredicate(ImageViewerFactory.PLOT_ALWAYS);
         frame.add(viewer);
@@ -411,7 +412,7 @@ public class TreeViewTest {
         ImageRenderRequest request = new ImageRenderRequest();
         request.setDesiredImgSizeInCharacters(sizeInCharacters);
         request.setColorMap(ImageViewerFactory.rgbColorMapDIRECT);
-        request.setImageRenderType(ImageViewerFactory.IMAGE_RENDER_TYPE.BLOCK);
+        request.setImageRenderType(RenderType.BLOCK);
         request.setToPlotOrNot(ImageViewerFactory.PLOT_ALWAYS);
         request.setImageToView(image);
         return request;

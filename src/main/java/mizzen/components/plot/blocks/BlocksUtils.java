@@ -2,29 +2,20 @@ package mizzen.components.plot.blocks;
 
 import mizzen.components.plot.Plotter;
 import mizzen.controlcodes.color.Color;
-import mizzen.controlcodes.color.Colors.BgColor;
-import mizzen.controlcodes.color.Colors.FGBGColors;
-import mizzen.controlcodes.color.Colors.FgColor;
-import mizzen.controlcodes.color.Colors.RGBColorBackground;
-import mizzen.controlcodes.color.Colors.RGBColorFGBG;
-import mizzen.controlcodes.color.Colors.RGBColorForeground;
 import mizzen.geom.Dimension;
 import mizzen.geom.Rectangle;
 import mizzen.geom.position.Position;
 
 public class BlocksUtils {
-    
-//    static char BLOCK_PLOT_CHAR_TOP    = '`';
-//    static char BLOCK_PLOT_CHAR_BOTTOM = 'e';
+
     static char BLOCK_PLOT_CHAR_TOP    = '▀';
     static char BLOCK_PLOT_CHAR_BOTTOM = '▄';
-    static char BLOCK_CHAR_ROW_0 = BLOCK_PLOT_CHAR_TOP; 
-    static char BLOCK_CHAR_ROW_1 = BLOCK_PLOT_CHAR_BOTTOM; 
-    
+    static char BLOCK_PLOT_CHAR_FULL   = '█';
+
     public static boolean isBlockChar(char theChar) {
-        return theChar == BLOCK_PLOT_CHAR_TOP || theChar == BLOCK_PLOT_CHAR_BOTTOM;
+        return theChar == BLOCK_PLOT_CHAR_TOP || theChar == BLOCK_PLOT_CHAR_BOTTOM || theChar == BLOCK_PLOT_CHAR_FULL;
     }
-    
+
     public static Position gridPosToComponentPosition(Position gridPosition) {
         return new Position.Simple(gridPosition.getRow() / 2, gridPosition.getCol());
     }
@@ -61,145 +52,65 @@ public class BlocksUtils {
         };
     }
 
-//    public static BlocksPlot setBlockPixel(char currentCHAR, Color currentColor, Position pos) {
-//        return setBlocksPixel(currentCHAR, currentColor, pos.getRow(), pos.getCol());
-//    }
-/**
- * case 1   row 0
- *      [X]
- *      [ ]  -> BLOCK_PLOT_CHAR_TOP
- * 
- * case 2   row 1
- *      [ ]
- *      [X]  -> BLOCK_PLOT_CHAR_BOTTOM
- * 
- * case 2   row 0, 
- *      [ ]
- *      [X]
- * 
- * case 2   row 1
- *      [ ]
- *      [X]
- * 
- * 
- * 
- * 
- * 
- * 
- * 
- * 
- * 
- */
-    
-    static Color makeColor(Color foreground, Color background) {
-        if (foreground == null) {
-            return background;
-        }
-        if (background == null) {
-            return foreground;
-        }
-        if (foreground instanceof FgColor && background instanceof BgColor) {
-            Color newColor = new FGBGColors((FgColor)foreground, (BgColor)background);
-            return newColor;
-        }
-        if (foreground instanceof RGBColorForeground && background instanceof RGBColorBackground) {
-            Color newColor = RGBColorFGBG.instance((RGBColorForeground)foreground, (RGBColorBackground)background);
-            return newColor;
-        }
-        if (foreground instanceof RGBColorFGBG || background instanceof RGBColorFGBG) {
-            return foreground != null ? foreground : background;
-        }
-        // TODO - handle RGB
-        return foreground;
-    }
-    
+    /**
+     * Plots one dot of a character: grid rows 2n and 2n+1 are the top and bottom halves of character row n. Each half
+     * keeps its own colour, and the character shows them:
+     * <pre>
+     *     top only           '▀' in the top's colour (the cell's own background below it)
+     *     bottom only        '▄' in the bottom's colour
+     *     both               '▀' in the top's colour, on the bottom's colour as background
+     * </pre>
+     * Both halves in one colour are drawn that way too, not as '█': a background fills the whole cell in every
+     * terminal, where some fonts draw '█' short of the line spacing, leaving seams between rows. ('█' only when the
+     * colour has no background form.)
+     * A dot plotted again takes the new colour, as on any grid.
+     */
     public static BlocksPlot setBlockPixel(BlocksPlot plot, Position gridPosition, Color plotColor) {
-        int theROW = gridPosition.getRow() % 2;
-        if (theROW == 0) {
-            plot.row0 = true;
-            plot.setForeground(plotColor);
+        if (gridPosition.getRow() % 2 == 0) {
+            plot.top = plotColor;
         } else {
-            plot.row1 = true;
-            plot.background = plotColor.invert();
+            plot.bottom = plotColor;
         }
-        plot.plotColor = makeColor(plot.row0 || plot.foreground != null ? plot.foreground : null, 
-                                   plot.row1 || plot.background != null ? plot.background : null);
-        
-        //plot.plotColor = Colors.RCol;
-        plot.plotChar = BLOCK_PLOT_CHAR_TOP;
-        //plot.plotChar = 'x';
-        //plot.plotChar = '●';
+        plot.show();
         return plot;
     }
-    
-    
-    static Color addBackgroundColor(Color color) {
-        if (color instanceof FGBGColors) {
-            return color;
-        }
-        if (color instanceof FgColor) {
-            return new FGBGColors((FgColor) color, (BgColor) color.invert());
-        }
-        if (color instanceof BgColor) {
-            return color;
-        }
-        
-        return color;
-    }
-    
-    static Color addForegroundColor(Color color) {
-        if (color instanceof FGBGColors) {
-            return color;
-        }
-        if (color instanceof FgColor) {
-            return color;
-        }
-        if (color instanceof BgColor) {
-            return new FGBGColors((FgColor) color.invert(), (BgColor) color);
-        }
 
-        return color;
-    }
-    
-
-    public static char unsetBlockPixel(char theCHAR, Position gridPosition) {
-        // TODO Auto-generated method stub
-        return 0;
-    }
-    
+    /** a character of a blocks grid: the colours of its top and bottom halves (null: not plotted) */
     public static class BlocksPlot extends Plotter.Plot {
-        public boolean row0 = false;
-        public boolean row1 = false;
-        public Color background;
-        private Color foreground;
+        private Color top;
+        private Color bottom;
+
         public BlocksPlot(int row, int col, Color plotColor) {
             super(row, col, ' ', plotColor);
-            if ( row % 2 == 0 ) {
-                setForeground(plotColor.getForeGroundColor());
-                this.row0 = true;
-                if (plotColor instanceof FgColor) {
-                    background = plotColor.getBackGroundColor();
-                }
-            } else {
-                this.row1 = true;
-                background = plotColor.getBackGroundColor();
-                setForeground(plotColor.getForeGroundColor());
-            }
         }
-        
-        public Color getForeground() {
-            return foreground;
-        }
-        public void setForeground(Color foreground) {
-            if (foreground instanceof RGBColorBackground) {
-                throw new IllegalStateException("forgeground == background!");
-            }
-            this.foreground = foreground;
-        }
-        
-        
-        
-    }
 
+        public Color getTop() {
+            return top;
+        }
+
+        public Color getBottom() {
+            return bottom;
+        }
+
+        private void show() {
+            if (bottom == null) {
+                plotChar = BLOCK_PLOT_CHAR_TOP;
+                plotColor = top;
+            } else if (top == null) {
+                plotChar = BLOCK_PLOT_CHAR_BOTTOM;
+                plotColor = bottom;
+            } else {                                    // one colour or two: '▀' on the bottom's colour as background
+                Color under = Color.asBackground(sameColor(top, bottom) ? top : bottom);
+                plotChar = under == null ? BLOCK_PLOT_CHAR_FULL : BLOCK_PLOT_CHAR_TOP;
+                plotColor = under == null ? top : Color.textOn(top, under);
+            }
+        }
+
+        private static final Color.ColorComparator BY_CODES = new Color.ColorComparator();
+
+        private static boolean sameColor(Color a, Color b) {
+            return BY_CODES.compare(a, b) == 0;
+        }
+    }
 
 }

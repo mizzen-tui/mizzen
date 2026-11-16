@@ -25,7 +25,7 @@ import mizzen.components.input.DropdownListBox;
 import mizzen.components.input.TextInput;
 import mizzen.components.modal.Dialog;
 import mizzen.components.plot.image.ImageViewerFactory;
-import mizzen.components.plot.image.ImageViewerFactory.IMAGE_RENDER_TYPE;
+import mizzen.components.plot.RenderType;
 import mizzen.components.plot.image.ImageViewerFactory.RGBPlotPredicate;
 import mizzen.components.plot.image.ImageViewerFactory.RGBToAnsiColorControlCode;
 import mizzen.components.scroll.ScrollableComponent;
@@ -104,7 +104,7 @@ public class ReadImageFileToScreenTest {
             HorizontalPanel hp2ndRow = new HorizontalPanel();
             hp2ndRow.setEmptyChar('X');
 //            Button useBrailleToggleButton = new Button(Colors.Whi, "Braille Renderer", true);
-            DropdownListBox<ImageViewerFactory.IMAGE_RENDER_TYPE> imageRendererTypeDDLB = new DropdownListBox<ImageViewerFactory.IMAGE_RENDER_TYPE>(ImageViewerFactory.imageRenderTypeOptions());
+            DropdownListBox<RenderType> imageRendererTypeDDLB = new DropdownListBox<RenderType>(ImageViewerFactory.imageRenderTypeOptions());
             imageRendererTypeDDLB.setSelected(0);
 
             hp2ndRow.add(imageRendererTypeDDLB);
@@ -158,11 +158,11 @@ public class ReadImageFileToScreenTest {
                         Component<?> imgViewer;
                         ElapsedTime imgGenerateTime = ElapsedTime.start();
                         if (toPlotOrNot != null && colorMap != null && gradientStr != null) {
-                            if (imageRendererTypeDDLB.getValue().equals(IMAGE_RENDER_TYPE.BLOCK)) {
+                            if (imageRendererTypeDDLB.getValue().equals(RenderType.BLOCK)) {
                                 imgViewer = ImageViewerFactory.simpleImageToBlocksView(imageToView, newImageSize, toPlotOrNot, colorMap);
-                            } else  if (imageRendererTypeDDLB.getValue().equals(IMAGE_RENDER_TYPE.BRAILLE)) {
+                            } else  if (imageRendererTypeDDLB.getValue().equals(RenderType.BRAILLE)) {
                                 imgViewer = ImageViewerFactory.simpleImageToBrailleView(imageToView, newImageSize, toPlotOrNot, colorMap);
-                            } else if (imageRendererTypeDDLB.getValue().equals(IMAGE_RENDER_TYPE.ASCII)) {
+                            } else if (imageRendererTypeDDLB.getValue().equals(RenderType.ASCII)) {
                                 imgViewer = ImageViewerFactory.simpleImageToStringView(imageToView, newImageSize, toPlotOrNot, colorMap, gradientStr);
                             } else {
                                 imgViewer = new TextComponent("Image renderer type not defined");
@@ -220,8 +220,8 @@ public class ReadImageFileToScreenTest {
             });
 
             imageRendererTypeDDLB.onChange((te)->{
-                if (imageRendererTypeDDLB.getValue().equals(IMAGE_RENDER_TYPE.BLOCK) ||
-                    imageRendererTypeDDLB.getValue().equals(IMAGE_RENDER_TYPE.BRAILLE)) {
+                if (imageRendererTypeDDLB.getValue().equals(RenderType.BLOCK) ||
+                    imageRendererTypeDDLB.getValue().equals(RenderType.BRAILLE)) {
                     currentGradientTextBox.hide();
                     gradientLabel.hide();
                     reverseGradientText.hide();

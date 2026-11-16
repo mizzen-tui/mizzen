@@ -9,7 +9,7 @@ import mizzen.components.chart.SparkLineComponent;
 import mizzen.components.plot.Pen;
 import mizzen.components.plot.PlotArea;
 import mizzen.components.plot.image.ImageViewerFactory;
-import mizzen.components.plot.image.ImageViewerFactory.IMAGE_RENDER_TYPE;
+import mizzen.components.plot.RenderType;
 import mizzen.components.plot.image.ImageViewerFactory.ImageRenderRequest;
 import mizzen.components.progressmeter.ProgressMeter;
 import mizzen.controlcodes.color.Color;
@@ -60,7 +60,7 @@ public final class CellRenderers {
                     ImageRenderRequest request = new ImageRenderRequest().setImageToView(imageOf.apply(value))
                             .setDesiredImgSizeInCharacters(size).setColorMap(ImageViewerFactory.rgbColorMapDIRECT)
                             .setToPlotOrNot(ImageViewerFactory.PLOT_ALWAYS);
-                    request.setImageRenderType(IMAGE_RENDER_TYPE.BLOCK);
+                    request.setImageRenderType(RenderType.BLOCK);
                     try {
                         return ImageViewerFactory.fromImage(request);         // drawn now - not on a timer, as ResizableImageViewer is
                     } catch (Exception e) {

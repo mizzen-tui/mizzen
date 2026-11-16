@@ -8,7 +8,7 @@ import mizzen.components.TextComponent;
 import mizzen.components.composite.Composite;
 import mizzen.components.input.DropdownListBox;
 import mizzen.components.plot.image.ImageViewerFactory;
-import mizzen.components.plot.image.ImageViewerFactory.IMAGE_RENDER_TYPE;
+import mizzen.components.plot.RenderType;
 import mizzen.components.plot.image.animate.ImageAnimatorComponent;
 import mizzen.components.plot.image.animate.ImageIterator;
 import mizzen.controlcodes.color.Colors;
@@ -40,7 +40,7 @@ public class FractalAnimation {
         this.interval = interval;
         animator = new ImageAnimatorComponent(Colors.DEFAULT_COLOR, endlessFractals(), imageSize(size));
 
-        DropdownListBox<IMAGE_RENDER_TYPE> renderStyle = new DropdownListBox<IMAGE_RENDER_TYPE>(ImageViewerFactory.imageRenderTypeOptions());
+        DropdownListBox<RenderType> renderStyle = new DropdownListBox<RenderType>(ImageViewerFactory.imageRenderTypeOptions());
         renderStyle.setSelected(0);
         TextComponent gradientLabel = new TextComponent(" Gradient : ");
         DropdownListBox<String> gradients = new DropdownListBox<String>(Colors.BICya, ImageViewerFactory.standardAsciiGradients());
@@ -53,7 +53,7 @@ public class FractalAnimation {
 
         renderStyle.onChange((te) -> {
             animator.getImageRenderRequest().setImageRenderType(renderStyle.getValue());
-            boolean ascii = renderStyle.getValue().equals(IMAGE_RENDER_TYPE.ASCII);      // the gradient is for ASCII only
+            boolean ascii = renderStyle.getValue().equals(RenderType.ASCII);      // the gradient is for ASCII only
             if (ascii) {
                 gradientLabel.show();
                 gradients.show();

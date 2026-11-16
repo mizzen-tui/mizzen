@@ -277,6 +277,60 @@ public abstract class Color extends ControlCode implements ColorProvider, HasBac
     }
 
     /**
+     * The same colour as a background: what a cell needs to show a colour under its text. A half block uses it for
+     * its other half - '▀' in the top's colour, on the bottom's colour as background:
+     * <pre>
+     *     textOn(top, asBackground(bottom))
+     * </pre>
+     * Not invert(): that is reverse video (Colors.Pur.invert() is bright white on purple), and a colour made from
+     * codes, as the 24-bit theme colours are, may have none. A bold basic colour becomes its bright background, as
+     * terminals show it and as the named colours invert (Colors.BPur: On_IPur); italic and underline are dropped. A
+     * colour that is only a background already is returned as it is; one with no foreground colour gives null.
+     */
+    public static Color asBackground(Color color) {
+        if (color == null || color instanceof BgColor || color instanceof Colors.RGBColorBackground) {
+            return color;
+        }
+        if (color instanceof Colors.RGBColorForeground) {
+            Colors.RGBColorForeground rgb = (Colors.RGBColorForeground) color;
+            return Colors.RGBColorBackground.instance(rgb.get_r(), rgb.get_g(), rgb.get_b());
+        }
+        Color fg = foregroundOf(color);
+        if (fg == null) {
+            return null;
+        }
+        int[] codes = fg.getControlCodes();
+        boolean bold = false;
+        for (int code : codes) {
+            bold |= code == 1;
+        }
+        int[] moved = new int[codes.length];
+        int n = 0;
+        for (int i = 0; i < codes.length; i++) {
+            int code = codes[i];
+            if (code >= 30 && code <= 37) {
+                moved[n++] = code + (bold ? 70 : 10);                          // 31 red -> 41; bold red -> 101 bright
+            } else if ((code >= 90 && code <= 97) || code == 39) {
+                moved[n++] = code + 10;                                        // 91 bright red -> 101, 39 -> 49
+            } else if (code == 38) {                                           // 38;5;n or 38;2;r;g;b -> 48;...
+                int length = (i + 1 < codes.length && codes[i + 1] == 5) ? 3 : 5;
+                moved[n++] = 48;
+                for (int k = 1; k < length && i + k < codes.length; k++) {
+                    moved[n++] = codes[i + k];
+                }
+                i += length - 1;
+            }                                                                  // reset, bold, italic, underline: dropped
+        }
+        if (n == 0) {
+            return null;
+        }
+        if (n == 1 && moved[0] != 49) {
+            return BgColor.instance(moved[0]);
+        }
+        return Colors.ColorFromCodes.instance(java.util.Arrays.copyOf(moved, n));
+    }
+
+    /**
      * A foreground-only colour shown on another's background (onBackgroundOf). It still behaves as the colour it
      * was given: bold() and invert() are the given colour's - bold green, its inverse - shown on that background
      * again. Without that, a focused frame drawn in Colors.Gre would lose its bold, and a selected item its inverse.

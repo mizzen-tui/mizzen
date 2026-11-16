@@ -15,7 +15,6 @@ import mizzen.components.input.LeafFocusBehaviour;
 import mizzen.components.plot.blocks.BlocksGrid;
 import mizzen.components.plot.braille.BrailleGrid;
 import mizzen.components.plot.grid.GridContext;
-import mizzen.components.plot.grid.GridContext.GRID_TYPE;
 import mizzen.components.plot.shape.Shape;
 import mizzen.components.theme.Theme;
 import mizzen.controlcodes.color.Color;
@@ -153,7 +152,7 @@ public class PlotArea extends AbstractComponentWrappper<Component<?>> implements
     }
 
     /** as the constructor with a colour first, in its theme's colours */
-    public PlotArea(GRID_TYPE gridType) {
+    public PlotArea(RenderType gridType) {
         this((Color) null, gridType);
     }
 
@@ -163,7 +162,7 @@ public class PlotArea extends AbstractComponentWrappper<Component<?>> implements
     }
 
     /** as the constructor with a colour first, in its theme's colours */
-    public PlotArea(Dimension size, GRID_TYPE gridType) {
+    public PlotArea(Dimension size, RenderType gridType) {
         this((Color) null, size, gridType);
     }
 
@@ -174,17 +173,17 @@ public class PlotArea extends AbstractComponentWrappper<Component<?>> implements
     }
 
     /** as PlotArea(color, size, gridType); sized by what holds it (a splitter's rules, a resize): it starts at no size */
-    public PlotArea(Color color, GRID_TYPE gridType) {
+    public PlotArea(Color color, RenderType gridType) {
         this(color, Dimension.ZERO, gridType);
     }
 
     /** a Braille grid (2 x 4 dots per character) */
     public PlotArea(Color color, Dimension size) {
-        this(color, size, GRID_TYPE.BRAILLE_GRID_CTX);
+        this(color, size, RenderType.BRAILLE);
     }
 
-    /** gridType: BRAILLE_GRID_CTX (2 x 4 dots a character), BLOCK_GRID_CTX (1 x 2), SIMPLE_GRID_CTX (one '*' a character) */
-    public PlotArea(Color color, Dimension size, GRID_TYPE gridType) {
+    /** gridType: BRAILLE (2 x 4 dots a character), BLOCK (1 x 2), ASCII (one '*' a character) - as images are drawn */
+    public PlotArea(Color color, Dimension size, RenderType gridType) {
         this(color, size, GridContext.getGridContextFromType(gridType, color));
     }
 

@@ -1,5 +1,6 @@
 package mizzen.components.plot.image;
 
+import mizzen.components.plot.RenderType;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -38,7 +39,7 @@ public class ImageManipulationControls extends AbstractComponentWithContainer<Co
 
         Composite controls = getWrappedComponent();
 
-        DropdownListBox<ImageViewerFactory.IMAGE_RENDER_TYPE> imageRendererTypeDDLB = new DropdownListBox<ImageViewerFactory.IMAGE_RENDER_TYPE>(ImageViewerFactory.imageRenderTypeOptions());
+        DropdownListBox<RenderType> imageRendererTypeDDLB = new DropdownListBox<RenderType>(ImageViewerFactory.imageRenderTypeOptions());
         imageRendererTypeDDLB.setName("imageRendererTypeDDLB");
         imageRendererTypeDDLB.setValue( ImageManipulationControls.this.rqst.getImageRenderType() );
         imageRendererTypeDDLB.setColor(color);

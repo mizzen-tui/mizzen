@@ -1,5 +1,6 @@
 package mizzen.components.plot.image;
 
+import mizzen.components.plot.RenderType;
 import mizzen.components.theme.Theme;
 import java.awt.Graphics2D;
 import java.awt.Image;
@@ -198,22 +199,22 @@ public class ImageViewerFactory {
     }
     
     
-    public static class ImageRenderTypeOption extends SimpleDisplayValue<IMAGE_RENDER_TYPE> {
-        public ImageRenderTypeOption(String displayValue, IMAGE_RENDER_TYPE value) {
+    public static class ImageRenderTypeOption extends SimpleDisplayValue<RenderType> {
+        public ImageRenderTypeOption(String displayValue, RenderType value) {
             super(displayValue, value);
         }
     }   
  
     public static ImageRenderTypeOption[] imageRenderTypeOptions() {
         ImageRenderTypeOption[] imageRenderTypes = new ImageRenderTypeOption[] {
-                 new ImageRenderTypeOption("Ascii",IMAGE_RENDER_TYPE.ASCII),
-                 new ImageRenderTypeOption("Braille",IMAGE_RENDER_TYPE.BRAILLE),
-                 new ImageRenderTypeOption("Block",IMAGE_RENDER_TYPE.BLOCK)
+                 new ImageRenderTypeOption("Ascii",RenderType.ASCII),
+                 new ImageRenderTypeOption("Braille",RenderType.BRAILLE),
+                 new ImageRenderTypeOption("Block",RenderType.BLOCK)
         }; 
         return imageRenderTypes;
     }
 
-    public static IMAGE_RENDER_TYPE nameToImageRenderType(String name) {
+    public static RenderType nameToImageRenderType(String name) {
         for (ImageRenderTypeOption option : imageRenderTypeOptions()) {
             if (name.equalsIgnoreCase(option.getDisplayValue())) {
                 return option.getValue();
@@ -286,15 +287,10 @@ public class ImageViewerFactory {
         }
     }
 
-    public static enum IMAGE_RENDER_TYPE {
-        ASCII,
-        BRAILLE,
-        BLOCK
-    }
 
     public static class ImageRenderRequest {
 
-        IMAGE_RENDER_TYPE imageRenderType = IMAGE_RENDER_TYPE.ASCII;
+        RenderType imageRenderType = RenderType.ASCII;
         Image imageToView;
         Dimension desiredImgSizeInCharacters;
         RGBPlotPredicate toPlotOrNot;
@@ -337,24 +333,24 @@ public class ImageViewerFactory {
             return this;
         }
 
-        public IMAGE_RENDER_TYPE getImageRenderType() {
+        public RenderType getImageRenderType() {
             return imageRenderType;
         }
 
-        public void setImageRenderType(IMAGE_RENDER_TYPE imageRenderType) {
+        public void setImageRenderType(RenderType imageRenderType) {
             this.imageRenderType = imageRenderType;
         }
 
         public boolean isAsciiType() {
-            return this.imageRenderType.equals(IMAGE_RENDER_TYPE.ASCII);
+            return this.imageRenderType.equals(RenderType.ASCII);
         }
 
         public boolean isBrailleType() {
-            return this.imageRenderType.equals(IMAGE_RENDER_TYPE.BRAILLE);
+            return this.imageRenderType.equals(RenderType.BRAILLE);
         }
 
         public boolean isBlocksType() {
-            return this.imageRenderType.equals(IMAGE_RENDER_TYPE.BLOCK);
+            return this.imageRenderType.equals(RenderType.BLOCK);
         }
 
         public String getGradientStr() {

@@ -1,6 +1,5 @@
 package mizzen.components.plot;
 
-import mizzen.components.plot.grid.GridContext.GRID_TYPE;
 import mizzen.controlcodes.color.Colors;
 import mizzen.geom.Dimension;
 import mizzen.textsegments.ScreenLineSegment;
@@ -13,7 +12,7 @@ import junit.framework.TestCase;
 public class PlotNavigationTest extends TestCase {
 
     private static PlotArea plot() {
-        return new PlotArea(Colors.Gre, new Dimension.Simple(11, 11), GRID_TYPE.SIMPLE_GRID_CTX)
+        return new PlotArea(Colors.Gre, new Dimension.Simple(11, 11), RenderType.ASCII)
                 .showing(0, 10, 0, 10);
     }
 

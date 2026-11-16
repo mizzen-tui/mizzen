@@ -190,7 +190,7 @@ public class Colors {
     public static final Colors.FgColor BGre= addNamedFGColor( "BGre",Gre.asBold().setInvertTransform( (c) -> Colors.getNamedBGColor("On_IGre") )); 
     public static final Colors.FgColor BYel= addNamedFGColor( "BYel",Yel.asBold().setInvertTransform( (c) -> Colors.getNamedBGColor("On_IYel") )); 
     public static final Colors.FgColor BBlu= addNamedFGColor( "BBlu",Blu.asBold().setInvertTransform( (c) -> Colors.getNamedBGColor("On_IBlu") )); 
-    public static final Colors.FgColor BPur= addNamedFGColor( "BPur",Pur.asBold().setInvertTransform( (c) -> Colors.getNamedBGColor("On_Ipur") )); 
+    public static final Colors.FgColor BPur= addNamedFGColor( "BPur",Pur.asBold().setInvertTransform( (c) -> Colors.getNamedBGColor("On_IPur") )); 
     public static final Colors.FgColor BCya= addNamedFGColor( "BCya",Cya.asBold().setInvertTransform( (c) -> Colors.getNamedBGColor("On_ICya") )); 
     public static final Colors.FgColor BWhi= addNamedFGColor( "BWhi",Whi.asBold().setInvertTransform( (c) -> Colors.getNamedBGColor("On_IWhi") ));     
     

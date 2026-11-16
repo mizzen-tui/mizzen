@@ -1,6 +1,5 @@
 package mizzen.components.plot;
 
-import mizzen.components.plot.grid.GridContext.GRID_TYPE;
 import mizzen.components.plot.shape.Line;
 import mizzen.components.plot.shape.RectangleShape;
 import mizzen.components.plot.shape.Shape;
@@ -19,7 +18,7 @@ public class PlotAreaTest extends TestCase {
 
     /** an 11 x 11 plot showing x 0..10, y 0..10: one data unit per dot */
     private PlotArea area(int size) {
-        return new PlotArea(Colors.Gre, new Dimension.Simple(size, size), GRID_TYPE.SIMPLE_GRID_CTX)
+        return new PlotArea(Colors.Gre, new Dimension.Simple(size, size), RenderType.ASCII)
                 .showing(0, 10, 0, 10);
     }
 
@@ -42,7 +41,7 @@ public class PlotAreaTest extends TestCase {
     }
 
     public void testEqualScalingKeepsProportionsAndCentres() {
-        PlotArea area = new PlotArea(Colors.Gre, new Dimension.Simple(20, 20), GRID_TYPE.BRAILLE_GRID_CTX)   // 40 x 80 dots
+        PlotArea area = new PlotArea(Colors.Gre, new Dimension.Simple(20, 20), RenderType.BRAILLE)   // 40 x 80 dots
                 .showing(0, 10, 0, 10)
                 .scaling(PlotArea.Scaling.EQUAL);
         Position origin = area.toGrid(0, 0);
@@ -66,7 +65,7 @@ public class PlotAreaTest extends TestCase {
 
     /** a zoomed shape is scaled at its corners - so it has no gaps (moving each plotted dot would leave them) */
     public void testAZoomedShapeHasNoGaps() {
-        PlotArea area = new PlotArea(Colors.Gre, new Dimension.Simple(21, 21), GRID_TYPE.SIMPLE_GRID_CTX)
+        PlotArea area = new PlotArea(Colors.Gre, new Dimension.Simple(21, 21), RenderType.ASCII)
                 .showing(0, 2, 0, 2)                                       // ten dots per data unit
                 .onDraw((pen) -> pen.draw(new Line(0f, 0f, 2f, 2f, null)));
         for (int row = 0; row <= 20; row++) {

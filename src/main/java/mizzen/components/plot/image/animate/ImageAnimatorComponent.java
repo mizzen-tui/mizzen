@@ -4,7 +4,7 @@ import mizzen.components.AbstractComponentWrappper;
 import mizzen.components.Component;
 import mizzen.components.ParentContainer;
 import mizzen.components.plot.image.ImageViewerFactory;
-import mizzen.components.plot.image.ImageViewerFactory.IMAGE_RENDER_TYPE;
+import mizzen.components.plot.RenderType;
 import mizzen.components.plot.image.ImageViewerFactory.ImageRenderRequest;
 import mizzen.controlcodes.color.Color;
 import mizzen.events.EventBus;
@@ -202,7 +202,7 @@ public class ImageAnimatorComponent
                 new Dimension.Simple(d);
 
             if (imageRenderRequest.getImageRenderType() ==
-                    IMAGE_RENDER_TYPE.BLOCK) {
+                    RenderType.BLOCK) {
 
                 imgSize =
                     new Dimension.Simple(
@@ -211,7 +211,7 @@ public class ImageAnimatorComponent
 
             } else if (
                 imageRenderRequest.getImageRenderType() ==
-                    IMAGE_RENDER_TYPE.BRAILLE) {
+                    RenderType.BRAILLE) {
 
                 imgSize =
                     new Dimension.Simple(

@@ -15,7 +15,7 @@ import javax.imageio.ImageIO;
 import mizzen.app.TUIApp;
 import mizzen.components.WindowFrame;
 import mizzen.components.plot.image.ImageViewerFactory;
-import mizzen.components.plot.image.ImageViewerFactory.IMAGE_RENDER_TYPE;
+import mizzen.components.plot.RenderType;
 import mizzen.components.plot.image.ImageViewerFactory.ImageRenderRequest;
 import mizzen.components.plot.image.ImageViewerFactory.RGBPlotPredicate;
 import mizzen.components.plot.image.ImageViewerFactory.RGBToAnsiColorControlCode;
@@ -119,7 +119,7 @@ public class ImageSplitterTest {
     /** rendering settings; each IMAGE gets a copy of the settings in force where it appears */
     static class ImageSettings implements Cloneable {
         int interval = 250;
-        IMAGE_RENDER_TYPE renderType = ImageViewerFactory.IMAGE_RENDER_TYPE.BLOCK;
+        RenderType renderType = RenderType.BLOCK;
         RGBToAnsiColorControlCode colorMapping = ImageViewerFactory.rgbColorMapDIRECT;
         RGBPlotPredicate plotPredicate = ImageViewerFactory.PLOT_ALWAYS;
         String gradientStr = "ÆÑÊŒØMÉËÈÃÂWQBÅæ#NÁþEÄÀHKRŽœXgÐêqÛŠÕÔA€ßpmãâG¶øðé8ÚÜ$ëdÙýèÓÞÖåÿÒb¥FDñáZPäšÇàhû§ÝkŸ®S9žUTe6µOyxÎ¾f4õ5ôú&aü™2ùçw©Y£0VÍL±3ÏÌóC@nöòs¢u‰½¼‡zJƒ%¤Itocîrjv1lí=ïì<>i7†[¿?×}*{+()\\/»«•¬|!¡÷¦¯—^ª„”“~³º²–°­¹‹›;:’‘‚’˜ˆ¸…·¨´`";

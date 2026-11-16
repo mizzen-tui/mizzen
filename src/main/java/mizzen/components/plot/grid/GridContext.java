@@ -5,6 +5,7 @@ import mizzen.components.plot.Plotter;
 import mizzen.components.plot.PointPlotter;
 import mizzen.components.plot.blocks.BlocksGrid;
 import mizzen.components.plot.braille.BrailleGrid;
+import mizzen.components.plot.RenderType;
 import mizzen.controlcodes.color.Color;
 import mizzen.controlcodes.color.Colors;
 import mizzen.geom.Dimension;
@@ -33,49 +34,33 @@ public interface GridContext {
     boolean isDirty();
     Position mapCharPositionToGridPosition(Position mousePosition);
 
-    enum GRID_TYPE {
-        BRAILLE_GRID_CTX,
-        BLOCK_GRID_CTX,
-        SIMPLE_GRID_CTX;
-        
-        static GRID_TYPE fromString(String gameGridType) {
-            if ("braille".equalsIgnoreCase(gameGridType)) {
-                return BRAILLE_GRID_CTX;
-            }
-            if ("block".equalsIgnoreCase(gameGridType)) {
-                return BLOCK_GRID_CTX;
-            }
-            if ("simple".equalsIgnoreCase(gameGridType)) {
-                return SIMPLE_GRID_CTX;
-            }
-            
-            // default is braille
-            return BRAILLE_GRID_CTX;
-            
-        }
-        
-    }
-
+    /**
+     * A grid by name, as games and settings give it: "braille", "block", or "simple" (also "ascii": one character a
+     * point); anything else is braille.
+     */
     public static GridContext getGridContextFromType(String gridContextType) {
-        return getGridContextFromType(GRID_TYPE.fromString(gridContextType));
-    }
-    public static GridContext getGridContextFromType(GRID_TYPE gridContextType) {
-        return getGridContextFromType(gridContextType, Colors.Gre);
+        if ("block".equalsIgnoreCase(gridContextType)) {
+            return getGridContextFromType(RenderType.BLOCK);
+        }
+        if ("simple".equalsIgnoreCase(gridContextType) || "ascii".equalsIgnoreCase(gridContextType)) {
+            return getGridContextFromType(RenderType.ASCII);
+        }
+        return getGridContextFromType(RenderType.BRAILLE);
     }
 
-    public static GridContext getGridContextFromType(GRID_TYPE gridContextType, Color color) {
-        if (GRID_TYPE.BRAILLE_GRID_CTX.equals(gridContextType)) {
-            return new BrailleGridContext(new BrailleGrid(color, Dimension.ZERO));
-        }
-        if (GRID_TYPE.BLOCK_GRID_CTX.equals(gridContextType)) {
+    public static GridContext getGridContextFromType(RenderType renderType) {
+        return getGridContextFromType(renderType, Colors.Gre);
+    }
+
+    /** BRAILLE: 2 x 4 dots a character; BLOCK: 1 x 2 (half blocks); ASCII: one character a point. Null is braille */
+    public static GridContext getGridContextFromType(RenderType renderType, Color color) {
+        if (RenderType.BLOCK.equals(renderType)) {
             return new BlocksGridContext(new BlocksGrid(color, Dimension.ZERO));
         }
-        if (GRID_TYPE.SIMPLE_GRID_CTX.equals(gridContextType)) {
+        if (RenderType.ASCII.equals(renderType)) {
             return new PlotterGridContext(new Plotter(color, Dimension.ZERO));
         }
-
-        // default is braille
-        return getGridContextFromType(GRID_TYPE.BRAILLE_GRID_CTX);
+        return new BrailleGridContext(new BrailleGrid(color, Dimension.ZERO));
     }
 
 }

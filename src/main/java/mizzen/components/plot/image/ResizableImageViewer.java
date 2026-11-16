@@ -9,7 +9,7 @@ import java.util.function.Supplier;
 import mizzen.components.AbstractComponentWrappper;
 import mizzen.components.Component;
 import mizzen.components.TextComponent;
-import mizzen.components.plot.image.ImageViewerFactory.IMAGE_RENDER_TYPE;
+import mizzen.components.plot.RenderType;
 import mizzen.components.plot.image.ImageViewerFactory.ImageRenderRequest;
 import mizzen.components.plot.image.ImageViewerFactory.ImageRenderer;
 import mizzen.components.plot.image.ImageViewerFactory.RGBPlotPredicate;
@@ -75,7 +75,7 @@ public class ResizableImageViewer extends AbstractComponentWrappper<ImageRendere
         this.imageRequest.setDesiredImgSizeInCharacters(d);
         this.setPlotPredicate(ImageViewerFactory.PLOT_DARK_ONLY);
         this.setColorMapping(ImageViewerFactory.rgbColorMapRCol);
-        this.setImageRenderType(IMAGE_RENDER_TYPE.BRAILLE);
+        this.setImageRenderType(RenderType.BRAILLE);
         this.setFillOnClear(false);
     }
 
@@ -120,7 +120,7 @@ public class ResizableImageViewer extends AbstractComponentWrappper<ImageRendere
         return this;
     }
 
-    public ResizableImageViewer setImageRenderType(IMAGE_RENDER_TYPE imageRenderType) {
+    public ResizableImageViewer setImageRenderType(RenderType imageRenderType) {
         this.imageRequest.setImageRenderType(imageRenderType);
         return this;
     }
