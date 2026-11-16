@@ -155,6 +155,21 @@ public class SimulationTest extends TestCase {
         assertEquals(0, y(a), 1e-5);
     }
 
+    /** a held body is left out of centring: the free ones are centred, the held one stays - nothing drifts */
+    public void testCenterLeavesHeldBodiesOut() {
+        ForceBody held = body(30, 0);
+        held.setPinnedAt(Vec2.xy(30, 0));
+        ForceBody a = body(10, 10);
+        ForceBody b = body(20, 10);
+        Simulation<ForceBody> sim = new Simulation<ForceBody>(Arrays.asList(held, a, b)).force("centre", new CenterForce(ORIGIN));
+        for (int i = 0; i < 50; i++) {
+            sim.tick();
+        }
+        assertEquals(30f, x(held));
+        assertEquals("the free ones' middle at the centre", 0, (x(a) + x(b)) / 2, 1e-4);
+        assertEquals("their shape kept", 10, x(b) - x(a), 1e-4);
+    }
+
     /** radial pulls bodies onto their own circles: the leaves on the ring, the hub (radius 0) to the centre */
     public void testRadialPutsBodiesOnTheirRing() {
         ForceBody.Simple<Integer> hub = body(3, 3);

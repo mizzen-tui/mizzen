@@ -63,7 +63,7 @@ import mizzen.geom.position.Vec2;
  *     onDraw                   draw more over the graph each time (overlays, rings round alarmed nodes)
  * </pre>
  * A node shown again keeps its place; one newly shown starts beside the shown nodes it is linked to - a graph revealed a
- * node at a time grows from where you are. The view is fitted to every label once the layout first settles.
+ * node at a time grows from where you are. Once the layout has mostly formed after a show, the view is fitted to it.
  */
 public class GraphView<N> extends AbstractComponentWrappper<PlotArea> {
 
@@ -93,6 +93,8 @@ public class GraphView<N> extends AbstractComponentWrappper<PlotArea> {
     private final Simulation<ForceBody.Simple<N>> sim = new Simulation<ForceBody.Simple<N>>();
     private final Set<N> kept = new HashSet<N>();
 
+    private static final float FIT_AT = 0.1f;                 // the heat at which the view is fitted, after a show
+
     private Function<N, String> label = String::valueOf;     // null: no labels
     private NodeDrawer<N> drawNode = null;                    // null: a node is its label
     private Function<N, Dimension2D> size = null;             // null: its label's box
@@ -117,16 +119,13 @@ public class GraphView<N> extends AbstractComponentWrappper<PlotArea> {
            .force("repel", new ManyBodyForce().strength(-15).distanceMax(30))
            .force("centre", new CenterForce(Vec2.xy(0, 0)))
            .force("collide", new CollideForce());
-        sim.onTick((te) -> {                                      // names sized for the next tick, the plot drawn
+        sim.onTick((te) -> {                                      // sizes for the next tick, the plot drawn
+            if (!fitted && sim.getAlpha() < FIT_AT) {             // the layout mostly formed: the view fitted to it,
+                fitted = true;                                    // while the last of the settling shows in it
+                fit();
+            }
             sizeLabels();
             getWrappedComponent().redraw();
-        });
-        sim.onEnd((te) -> {
-            if (!fitted) {                                        // first settled: the view fitted to every label ...
-                fitted = true;
-                fit();
-                sim.reheat(0.2f);                                 // ... a new zoom: labels a new size - room for them
-            }
         });
     }
 
@@ -323,15 +322,28 @@ public class GraphView<N> extends AbstractComponentWrappper<PlotArea> {
         return this;
     }
 
-    /** the view fitted to every label */
+    /**
+     * The view fitted to every node's box, with room round it (a sixth of the graph's size each side): a graph that
+     * shifts a little later - a node dragged, the rest making room - stays in view.
+     */
     public GraphView<N> fit() {
-        List<Vec2<?>> corners = new ArrayList<Vec2<?>>();
+        if (bodies.isEmpty()) {
+            return this;
+        }
+        float x0 = Float.MAX_VALUE, x1 = -Float.MAX_VALUE, y0 = Float.MAX_VALUE, y1 = -Float.MAX_VALUE;
         for (ForceBody.Simple<N> body : bodies.values()) {
             float w = body.getSize().getWidth() / 2;
             float h = body.getSize().getHeight();
-            corners.add(body.where().add(-w, -h));
-            corners.add(body.where().add(w, h));
+            x0 = Math.min(x0, body.where().getX() - w);
+            x1 = Math.max(x1, body.where().getX() + w);
+            y0 = Math.min(y0, body.where().getY() - h);
+            y1 = Math.max(y1, body.where().getY() + h);
         }
+        float mx = (x1 - x0) / 6;
+        float my = (y1 - y0) / 6;
+        List<Vec2<?>> corners = new ArrayList<Vec2<?>>();
+        corners.add(Vec2.xy(x0 - mx, y0 - my));
+        corners.add(Vec2.xy(x1 + mx, y1 + my));
         getWrappedComponent().fitTo(corners);
         getWrappedComponent().redraw();
         return this;
@@ -484,7 +496,7 @@ public class GraphView<N> extends AbstractComponentWrappper<PlotArea> {
         return node != null ? node : drawnAs.get(shape);
     }
 
-    // the links, then each label centred on its node ([selected], kept*), then whatever onDraw adds
+    // the links, then every node (drawNode), then every label ([selected], kept*), then whatever onDraw adds
     private void draw(PlotArea plot, Pen pen) {
         double characterWidth = plot.characterWidth();
         for (SimLink<ForceBody.Simple<N>> link : links) {
@@ -494,19 +506,21 @@ public class GraphView<N> extends AbstractComponentWrappper<PlotArea> {
                .line(a.getX(), a.getY(), b.getX(), b.getY());
         }
         drawnAs.clear();
-        for (Map.Entry<N, ForceBody.Simple<N>> e : bodies.entrySet()) {
-            N node = e.getKey();
-            Vec2<?> at = e.getValue().where();
-            pen.color(color.apply(node).getColor());
-            float labelY = at.getY();
-            if (drawNode != null) {
-                Shape<?> drawn = drawNode.draw(pen, node, at);
+        if (drawNode != null) {                                   // every node, then every label: none drawn over a label
+            for (Map.Entry<N, ForceBody.Simple<N>> e : bodies.entrySet()) {
+                pen.color(color.apply(e.getKey()).getColor());
+                Shape<?> drawn = drawNode.draw(pen, e.getKey(), e.getValue().where());
                 if (drawn != null) {
-                    drawnAs.put(drawn, node);
+                    drawnAs.put(drawn, e.getKey());
                 }
-                labelY = at.getY() - e.getValue().getSize().getHeight() / 2;   // under the node: the bottom of its box
             }
-            if (label != null) {
+        }
+        if (label != null) {
+            for (Map.Entry<N, ForceBody.Simple<N>> e : bodies.entrySet()) {
+                N node = e.getKey();
+                Vec2<?> at = e.getValue().where();
+                float labelY = drawNode == null ? at.getY()                          // the node is its label
+                                                : at.getY() - e.getValue().getSize().getHeight() / 2;   // under it
                 String text = (node.equals(selected) ? "[" + label.apply(node) + "]" : label.apply(node)) + (kept.contains(node) ? "*" : "");
                 pen.color(color.apply(node).getColor())
                    .text(at.getX() - text.length() * characterWidth / 2, labelY, text, handles.get(node));

@@ -129,6 +129,26 @@ drag the background to pan.
 
 <sub>[See the code →](src/main/java/mizzen/examples/plot/PlotAreaDemo.java)</sub>
 
+**Graphs** laid out by forces and moving live - drag a node and the others make room; it stays where you drop it:
+
+```java
+Graph<String> network = new Graph<String>();
+for (String spine : new String[] { "spine-1", "spine-2" })
+    for (String leaf : new String[] { "leaf-1", "leaf-2", "leaf-3", "leaf-4" })
+        network.link(spine, leaf);
+network.link("leaf-1", "host-a").link("leaf-1", "host-b").link("leaf-4", "host-c");
+
+GraphView<String> view = new GraphView<String>(new Dimension.Simple(21, 70))
+        .onActivate((node) -> status.setTextAndResize(" " + node + " - linked to " + network.neighbours(node)));
+view.show(network).start(tApp.getEventBus());
+```
+
+[![A network laid out by forces: it settles, a leaf is dragged aside and stays there, a spine is clicked](docs/img/graph.gif)](src/main/java/mizzen/examples/plot/GraphViewExample.java)
+
+<sub>The forces are yours to change or add to; nodes can be any type, drawn as shapes of your own.
+[ForceLayoutDemo](src/main/java/mizzen/examples/plot/ForceLayoutDemo.java) walks a bigger network a device at a
+time. [See the code →](src/main/java/mizzen/examples/plot/GraphViewExample.java)</sub>
+
 **Shapes** that fill, rotate, scale and move - a catalog of ready-made ones, or your own:
 
 [![A catalog of shapes, filled and outlined](docs/img/shapes.png)](src/main/java/mizzen/examples/plot/TestScale.java)
