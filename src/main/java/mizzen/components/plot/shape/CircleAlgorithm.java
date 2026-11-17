@@ -4,10 +4,11 @@ import java.util.Comparator;
 import java.util.Objects;
 import java.util.function.Predicate;
 
-import mizzen.components.plot.PointPlotter;
 import mizzen.components.plot.PointPlotter.PointPlot;
+import mizzen.components.plot.PointPlotter;
 import mizzen.components.plot.shape.Circle.DrawCircleAlgorithm;
 import mizzen.components.plot.shape.math.TrigUtil;
+import mizzen.geom.Rectangle;
 import mizzen.geom.position.Position;
 
 /**
@@ -70,15 +71,28 @@ public class CircleAlgorithm implements DrawCircleAlgorithm {
         this(false);
     }
 
+    /**
+     * Scans the square around the circle and plots the points plotCondition accepts - only the part of the square the
+     * plotter can show (its clip), as lines and fills do: a circle far bigger than a plot (a view zoomed far in) costs
+     * the plot's dots, not the circle's. Points outside the clip were thrown away anyway: nothing drawn changes.
+     * <p/>
+     * long, not int: a centre near the end of int and a huge radius would overflow, and the loop might never end.
+     */
     public void draw(int midX, int midY, int radius, PointPlotter plot) {
-        // yeah .. yeah .. seems so inefficient to scan all points in the square
-        //                 but against all my better instincts .. it works pretty fast
-        for (int x1 = midX - radius; x1 <= midX + radius; x1++) {
-            int xDiffSquared = (midX - x1)*(midX - x1);
-            for (int y1 = midY - radius; y1 <= midY + radius; y1++) {
-                double distance = Math.sqrt(xDiffSquared + Math.pow(midY - y1, 2));
-                // double distanceSquared = xDiffSquared + (y - y1)*(y - y1);
-                if (plotCondition.test(x1,y1, radius, distance, midX, midY)) {
+        long fromX = (long) midX - radius, toX = (long) midX + radius;
+        long fromY = (long) midY - radius, toY = (long) midY + radius;
+        Rectangle clip = plot.clip();                                  // only the rows and columns that can show
+        if (clip != null) {
+            fromX = Math.max(fromX, clip.getCol());
+            toX = Math.min(toX, (long) clip.getCol() + clip.getWidth() - 1);
+            fromY = Math.max(fromY, clip.getRow());
+            toY = Math.min(toY, (long) clip.getRow() + clip.getHeight() - 1);
+        }
+        for (long x1 = fromX; x1 <= toX; x1++) {
+            double xDiffSquared = (double) (midX - x1) * (midX - x1);
+            for (long y1 = fromY; y1 <= toY; y1++) {
+                double distance = Math.sqrt(xDiffSquared + (double) (midY - y1) * (midY - y1));
+                if (plotCondition.test((int) x1, (int) y1, radius, distance, midX, midY)) {
                     plot.plot(x1, y1);
                 }
             }

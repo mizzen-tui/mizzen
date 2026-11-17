@@ -5,6 +5,7 @@ import java.util.Objects;
 import mizzen.components.plot.PointPlotter;
 import mizzen.components.plot.shape.CircleAlgorithm.CirclePlotCondition;
 import mizzen.components.plot.shape.Ellipse.DrawEllipseAlgorithm;
+import mizzen.geom.Rectangle;
 
 /**
  * Doesn't work yet.  sigh ..
@@ -34,8 +35,19 @@ public class EllipseAlgorithm implements DrawEllipseAlgorithm {
         double f1y = y;
         double f2x = x + c;
         double f2y = y;
-        for (int x1 = (int) (x - a); x1 <= x + a; x1++) {
-            for (int y1 = (int) (y - b); y1 <= y + b; y1++) {
+        // the box around it - only the part the plotter can show (its clip), as CircleAlgorithm: a huge ellipse costs
+        // the plot's dots, not its own
+        long fromX = (long) (x - a), toX = (long) Math.floor(x + a);
+        long fromY = (long) (y - b), toY = (long) Math.floor(y + b);
+        Rectangle clip = plot.clip();
+        if (clip != null) {
+            fromX = Math.max(fromX, clip.getCol());
+            toX = Math.min(toX, (long) clip.getCol() + clip.getWidth() - 1);
+            fromY = Math.max(fromY, clip.getRow());
+            toY = Math.min(toY, (long) clip.getRow() + clip.getHeight() - 1);
+        }
+        for (long x1 = fromX; x1 <= toX; x1++) {
+            for (long y1 = fromY; y1 <= toY; y1++) {
                 double d1 = Math.sqrt(Math.pow(f1x - x1, 2) + Math.pow(f1y - y1, 2));
                 double d2 = Math.sqrt(Math.pow(f2x - x1, 2) + Math.pow(f2y - y1, 2));
                 if (compare(d1 + d2, 2 * a, 0.5d) == 0)
