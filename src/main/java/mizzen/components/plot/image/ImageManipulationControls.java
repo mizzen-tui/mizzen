@@ -65,6 +65,17 @@ public class ImageManipulationControls extends AbstractComponentWithContainer<Co
 
         controls.add(labelled("Colours    ", colorMapDDLB));
 
+        // more saturated and brighter, 0 (as they are) to 100: thin Braille dots and Ascii strokes stand out from what
+        // is round them
+        Slider enhance = new Slider(0, 100).value(rqst.getEnhance());
+        enhance.setName("enhanceSlider");
+        enhance.onChange((te) -> {
+            rqst.setEnhance(enhance.getValue());
+            te.getEventBus().raiseEvent( new HasValue.ValueChangedEvent<>(ImageManipulationControls.this) );
+            te.getEventBus().raiseEvent( new RequestUpdateCanvasEvent(ImageManipulationControls.this));
+        });
+        controls.add(labelled("Enhance    ", enhance));
+
         controls.add(plotChoice(color));
     }
 

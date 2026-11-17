@@ -295,6 +295,7 @@ public class ImageViewerFactory {
         Dimension desiredImgSizeInCharacters;
         RGBPlotPredicate toPlotOrNot;
         RGBToAnsiColorControlCode colorMap;
+        int enhance;                                       // 0 - 100: the colours as they are .. much more vivid
         String gradientStr;
 
         public Image getImageToView() {
@@ -362,12 +363,28 @@ public class ImageViewerFactory {
             return this;
         }
 
+        /** how much the colours are enhanced - more saturated and brighter - from 0 (as they are) to 100 */
+        public int getEnhance() {
+            return enhance;
+        }
+
+        public ImageRenderRequest setEnhance(int enhance) {
+            this.enhance = Math.max(0, Math.min(100, enhance));
+            return this;
+        }
+
+        /** the colour map to draw with: getColorMap, its colours enhanced by getEnhance */
+        public RGBToAnsiColorControlCode getColorMapToDraw() {
+            return enhanced(getColorMap(), enhance);
+        }
+
         public ImageRenderRequest copyFrom(ImageRenderRequest srcRqst) {
             this.imageRenderType = srcRqst.imageRenderType;
             this.desiredImgSizeInCharacters = srcRqst.desiredImgSizeInCharacters;
             this.toPlotOrNot = srcRqst.toPlotOrNot;
             this.colorMap = srcRqst.getColorMap();
             this.gradientStr = srcRqst.gradientStr;
+            this.enhance = srcRqst.enhance;
             return this;
         }
 
@@ -399,6 +416,8 @@ public class ImageViewerFactory {
                 return false;
             if (imageRenderType != other.imageRenderType)
                 return false;
+            if (enhance != other.enhance)
+                return false;
             if (imageToView == null) {
                 if (other.imageToView != null)
                     return false;
@@ -424,20 +443,20 @@ public class ImageViewerFactory {
             return new ImageRenderer(simpleImageToBlocksView(rqst.getImageToView(), 
                                                              rqst.getDesiredImgSizeInCharacters(), 
                                                              rqst.getToPlotOrNot(), 
-                                                             rqst.getColorMap()));
+                                                             rqst.getColorMapToDraw()));
        }
 
         if (rqst.isBrailleType()) {
             return new ImageRenderer(simpleImageToBrailleView(rqst.getImageToView(), 
                                                               rqst.getDesiredImgSizeInCharacters(), 
                                                               rqst.getToPlotOrNot(), 
-                                                              rqst.getColorMap()));
+                                                              rqst.getColorMapToDraw()));
        }
 
         return new ImageRenderer(simpleImageToStringView(rqst.getImageToView(), 
                                                          rqst.getDesiredImgSizeInCharacters(), 
                                                          rqst.getToPlotOrNot(), 
-                                                         rqst.getColorMap(),
+                                                         rqst.getColorMapToDraw(),
                                                          rqst.getGradientStr()));
 
     }
@@ -452,7 +471,7 @@ public class ImageViewerFactory {
                                            rqst.getImageToView(), 
                                            rqst.getDesiredImgSizeInCharacters(), 
                                            rqst.getToPlotOrNot(), 
-                                           rqst.getColorMap());
+                                           rqst.getColorMapToDraw());
         }
 
         if (rqst.isBrailleType()) {
@@ -460,7 +479,7 @@ public class ImageViewerFactory {
                                             rqst.getImageToView(), 
                                             rqst.getDesiredImgSizeInCharacters(), 
                                             rqst.getToPlotOrNot(), 
-                                            rqst.getColorMap());
+                                            rqst.getColorMapToDraw());
         }
 
         return simpleImageToStringView(viewer.getWrappedComponent(),
@@ -468,7 +487,7 @@ public class ImageViewerFactory {
                                        rqst.getImageToView(), 
                                        rqst.getDesiredImgSizeInCharacters(), 
                                        rqst.getToPlotOrNot(), 
-                                       rqst.getColorMap(),
+                                       rqst.getColorMapToDraw(),
                                        rqst.getGradientStr());
     }
 
@@ -901,6 +920,26 @@ public class ImageViewerFactory {
     @FunctionalInterface
     public static interface RGBToAnsiColorControlCode {
         Color toControlCode(int r,int g, int b);
+    }
+
+    /**
+     * A colour map whose colours are enhanced first: more saturated and brighter, the hue kept - so they stand out
+     * from what is round them (a Braille dot's or an Ascii character's background, between its strokes). amount: 0
+     * (as they are) to 100 (saturation and brightness up to twice, at most full); 0 gives the map itself.
+     * <pre>
+     *     enhanced(rgbColorMapDIRECT, 40)
+     * </pre>
+     */
+    public static RGBToAnsiColorControlCode enhanced(RGBToAnsiColorControlCode map, int amount) {
+        if (amount <= 0) {
+            return map;
+        }
+        float factor = 1 + Math.min(amount, 100) / 100f;
+        return (r, g, b) -> {
+            float[] hsb = java.awt.Color.RGBtoHSB(r, g, b, null);
+            int rgb = java.awt.Color.HSBtoRGB(hsb[0], Math.min(1f, hsb[1] * factor), Math.min(1f, hsb[2] * factor));
+            return map.toControlCode((rgb >> 16) & 0xff, (rgb >> 8) & 0xff, rgb & 0xff);
+        };
     }
 
     public static RGBToAnsiColorControlCode rgbColorMapRCol = (r,g,b) ->Colors.RCol;

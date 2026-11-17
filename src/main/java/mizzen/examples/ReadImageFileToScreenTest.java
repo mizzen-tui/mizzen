@@ -22,6 +22,7 @@ import mizzen.components.TextComponent;
 import mizzen.components.composite.HorizontalPanel;
 import mizzen.components.input.Button;
 import mizzen.components.input.DropdownListBox;
+import mizzen.components.input.Slider;
 import mizzen.components.input.TextInput;
 import mizzen.components.modal.Dialog;
 import mizzen.components.plot.image.ImageViewerFactory;
@@ -109,6 +110,12 @@ public class ReadImageFileToScreenTest {
 
             hp2ndRow.add(imageRendererTypeDDLB);
 
+            // the colours more saturated and brighter (0 - 100): thin Braille dots and Ascii strokes stand out
+            Slider enhance = new Slider(0, 100).value(0);
+            hp2ndRow.add(new TextComponent(" Enhance "));
+            hp2ndRow.add(enhance);
+            hp2ndRow.add(new TextComponent(" "));
+
             TextComponent gradientLabel = new TextComponent("Current gradient:");
             hp2ndRow.add(gradientLabel);
             TextInput currentGradientTextBox = new TextInput(10).setColor(Colors.IYel);
@@ -149,7 +156,7 @@ public class ReadImageFileToScreenTest {
                 new Thread(()->{
                     try {
                         RGBPlotPredicate toPlotOrNot        =  plotPredicatesDDLB.getValue();
-                        RGBToAnsiColorControlCode colorMap  = colorMapDDLB.getValue();
+                        RGBToAnsiColorControlCode colorMap  = ImageViewerFactory.enhanced(colorMapDDLB.getValue(), enhance.getValue());
                         String gradientStr                  = currentGradientTextBox.getValue();
                         if (gradientStr==null || gradientStr.trim().length() == 0) {
                             gradientStr = gradientsDDLB.getValue();
@@ -205,6 +212,7 @@ public class ReadImageFileToScreenTest {
 
             plotPredicatesDDLB.onChange(onOptionChanged);
             colorMapDDLB.onChange(onOptionChanged);
+            enhance.onChange(onOptionChanged);
 
             gradientsDDLB.onChange((te)->{
                                             currentGradientTextBox.setText( gradientsDDLB.getValue() );
