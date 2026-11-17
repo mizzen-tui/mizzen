@@ -90,6 +90,7 @@ public class PlotArea extends AbstractComponentWrappper<Component<?>> implements
     private Color axesColor;
     private Consumer<Pen> onDraw = (pen) -> { };
     private Theme drawnIn;                                         // the theme it was last plotted in
+    private boolean plotOutOfDate = true;                          // redraw asked for a new plot: made when drawn (draw)
     private Consumer<Click> onClick = null;
     private Consumer<Drag> onDrag = null;
     private Shape<?> reporting;                                // the shape whose drag onDrag is told of; null: none
@@ -529,32 +530,50 @@ public class PlotArea extends AbstractComponentWrappper<Component<?>> implements
 
     // ---- drawing --------------------------------------------------------------------------------
 
-    /** draw again: axes, then onDraw */
+    /**
+     * Draw it again - axes, then onDraw - when it is next drawn on the screen (or a click needs it), not now: onDraw
+     * draws from the state it reads then, so ticks faster than the screen is redrawn (a simulation) cost no plotting
+     * between frames, and the picture is the latest state's. Where your numbers fall (toGrid, toData) is worked out at
+     * once.
+     */
     public PlotArea redraw() {
-        if (plot()) {
-            markAsDirty();
+        if (!ready()) {
+            return this;
         }
+        workOutMapping();
+        plotOutOfDate = true;
+        markAsDirty();
         return this;
     }
 
-    // a theme set since the plot was drawn: plotted again first - its colours (drawing colours, its background) are the
-    // theme's, worked out as it is plotted
+    // plotted when it is drawn: if redraw asked for it, or a theme was set since - its colours (drawing colours, its
+    // background) are the theme's, worked out as it is plotted
     @Override
     protected void draw(Color color, IScreenLineSegmentsBuffer segments) {
-        if (drawnIn != getTheme()) {
+        if (plotOutOfDate || drawnIn != getTheme()) {
             plot();
         }
         super.draw(color, segments);
     }
 
+    // a click or a drag asks what is where: the plot as redraw last asked for, plotted now if it hasn't been yet
+    private void ensurePlotted() {
+        if (plotOutOfDate) {
+            plot();
+        }
+    }
+
+    // something to plot into: false while it is still being built (a resize from the base class) or has no room
+    private boolean ready() {
+        return grid != null && drawn != null && grid.getGridRectangle() != null && grid.getGridRectangle().getWidth() >= 1;
+    }
+
     // axes, then onDraw, into the grid; false: not yet anything to plot into
     private boolean plot() {
-        if (grid == null || drawn == null) {
-            return false;                                           // still being built (a resize from the base class)
-        }
-        if (grid.getGridRectangle() == null || grid.getGridRectangle().getWidth() < 1) {
+        if (!ready()) {
             return false;
         }
+        plotOutOfDate = false;
         drawnIn = getTheme();
         workOutMapping();
         grid.asPointPlotter().clearPlots();
@@ -824,6 +843,7 @@ public class PlotArea extends AbstractComponentWrappper<Component<?>> implements
     }
 
     private Shape<?> shapeAt(Rectangle under, boolean draggableOnly, int margin) {
+        ensurePlotted();                                    // what is where now, not before the last redraw
         for (int i = drawn.size() - 1; i >= 0; i--) {
             Drawn d = drawn.get(i);
             if (draggableOnly && !draggable.containsKey(d.shape)) {

@@ -22,7 +22,9 @@ public class PlotAreaTest extends TestCase {
                 .showing(0, 10, 0, 10);
     }
 
+    // its grid, drawn - a PlotArea plots when it is drawn (redraw only asks for it), as the screen would draw it
     private static Plotter characters(PlotArea area) {
+        area.getSegmentsBuffer();
         return (Plotter) area.getWrappedComponent();
     }
 
@@ -128,7 +130,7 @@ public class PlotAreaTest extends TestCase {
 
     public void testRestoreWithoutSaveFailsClearly() {
         try {
-            area(11).onDraw((pen) -> pen.restore());
+            area(11).onDraw((pen) -> pen.restore()).getSegmentsBuffer();      // the error comes when it is drawn
             fail("expected an error");
         } catch (IllegalStateException expected) {
             assertTrue(expected.getMessage().contains("save"));
@@ -194,5 +196,25 @@ public class PlotAreaTest extends TestCase {
         mizzen.supportfortesting.SyncEventLoop bus = new mizzen.supportfortesting.SyncEventLoop();
         assertFalse(area.onDragStart(mizzen.events.mouse.MouseEventsForTesting.drag(10, 15, bus)));
         assertTrue(heard.isEmpty());
+    }
+    /** redraw only asks: many redraws between two frames (simulation ticks) run onDraw once, when it is drawn, with the latest state */
+    public void testRedrawsBetweenFramesPlotOnceWithTheLatestState() {
+        int[] runs = { 0 };
+        double[] x = { 1 };
+        PlotArea area = area(11).onDraw((pen) -> {
+            runs[0]++;
+            pen.point(x[0], 5);
+        });
+        area.getSegmentsBuffer();
+        runs[0] = 0;
+        for (int tick = 2; tick <= 9; tick++) {
+            x[0] = tick;
+            area.redraw();
+        }
+        assertEquals("nothing plotted between frames", 0, runs[0]);
+        area.getSegmentsBuffer();
+        assertEquals("once, at the frame", 1, runs[0]);
+        Position at = area.toGrid(9, 5);
+        assertNotNull("the latest state's point", characters(area).getPlotAt(at.getRow(), at.getCol()));
     }
 }

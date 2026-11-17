@@ -66,7 +66,6 @@ public class TestCube {
                     Cube3D cube3D = new Cube3D(50, new Vec3.BaseVec3(-60, 0, 0), grid.drawingColor(YELLOW), grid.drawingColor(BLUE));
                     Sphere3D sphere3D = new Sphere3D(30, new Vec3.BaseVec3(60, 0, 0), 15, grid.drawingColor(YELLOW), grid.themeColor(Theme::dimColor));
 
-                    AbstractShape3D<?> activeShape[] = new AbstractShape3D<?>[]{cube3D};
 
                     Plot2DConfigFormProjection plot2DInputForm = new Plot2DConfigFormProjection(grid.getOwnColor());
 
@@ -86,9 +85,6 @@ public class TestCube {
                     final boolean[] showBoth = { "Both".equalsIgnoreCase(shapeChoice.getValue() )}; 
 
                     Runnable redrawShape = () -> {
-                        grid.clearPlots();
-                        activeShape[0].  as2DShape(projection).draw(grid.asPointPlotter());
-
                         grid.clearPlots();
                         if (showBoth[0]) {
                             cube3D.as2DShape(projection).draw(grid.asPointPlotter());
