@@ -513,6 +513,21 @@ public class Canvas implements Dimension, IScreenLineSegmentsBuffer.Provider {
         this.hideCursorRequested = false;
     }
 
+    /**
+     * Forgets the cursor that components asked for, shown or hidden, so the next refresh leaves the cursor
+     * where the drawing ends and as it is. For handing the terminal back: an inline app's last frame must
+     * end below the canvas with the cursor showing, for the shell.
+     * <p/>
+     * Without it the last refresh acts on the request as on any frame: a focused input's cursor (say row 1,
+     * col 14 of a form) moves the cursor back into the form, so the shell writes over it; a request not yet
+     * drawn first hides the cursor, after the terminal reset showed it. Unlike the hide event, this hides nothing.
+     */
+    void forgetCursor() {
+        this.showCursorRequested = false;
+        this.hideCursorRequested = false;
+        this.last_RequestShowCursorPosition = null;
+    }
+
     public OnRequestHideCursorEventHandler asHideCursorEventHandler() {
         return new OnRequestHideCursorEventHandler() {
 

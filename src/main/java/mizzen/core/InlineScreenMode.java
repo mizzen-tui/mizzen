@@ -45,9 +45,14 @@ public class InlineScreenMode implements ScreenMode {
         render.run();
     }
 
-    /** a full redraw (raw mode is off: real newlines), then one more newline: the prompt goes below the canvas */
+    /**
+     * a full redraw (raw mode is off: real newlines), then one more newline: the prompt goes below the canvas.
+     * The components' cursor request is forgotten first (Canvas.forgetCursor): a focused input would pull the
+     * cursor back into the canvas, and a pending request would hide it.
+     */
     @Override
     public void handBackTerminal(Canvas canvas) {
+        canvas.forgetCursor();
         if (canvas.getCanvasBackend() instanceof ScreenCanvasBackend) {
             ((ScreenCanvasBackend) canvas.getCanvasBackend()).fullUpdateOnNextRefresh();
         }
