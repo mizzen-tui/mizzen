@@ -48,14 +48,26 @@ public class TextComponent extends BoundedComponent<TextComponent> {
         this.setText(text);
     }
 
+    /**
+     * The size the text takes: its lines and its widest line. An empty text is one empty line - a blank line in a
+     * stack, as a program that adds one means - so it is 1 row high and 0 columns wide, not 0x0.
+     * <pre>
+     *     "hello"        1x5
+     *     "a\nlonger"    2x6
+     *     ""             1x0   (Dimension.UTIL.stringToDimension says 0x0)
+     * </pre>
+     */
     static private Dimension calcDimentionOfText(String text) {
-        return Dimension.UTIL.stringToDimension(text);
+        Dimension d = Dimension.UTIL.stringToDimension(text);
+        return text != null && text.isEmpty() ? new Dimension.Simple(1, 0) : d;
     }
 
+    /** as calcDimentionOfText(String): an empty text is one empty line, 1x0 */
     static private Dimension calcDimentionOfText(CleanString text) {
-        return Dimension.UTIL.stringToDimension(text);
+        Dimension d = Dimension.UTIL.stringToDimension(text);
+        return text != null && text.length() == 0 ? new Dimension.Simple(1, 0) : d;
     }
-    
+
     public TextComponent(CleanString text) {
         this(Colors.FGBGColors.NO_COLOR_SPECIFIED, text);
     }
@@ -65,12 +77,12 @@ public class TextComponent extends BoundedComponent<TextComponent> {
     }
     
     public TextComponent(Color color, int row, int col, String text) {
-        super(color, new Rectangle.Simple(row, col, Dimension.UTIL.stringToDimension(text)));
+        super(color, new Rectangle.Simple(row, col, calcDimentionOfText(text)));
         setText(text);
     }
 
     public TextComponent(Color color, int row, int col, CleanString text) {
-        super(color, new Rectangle.Simple(row, col, Dimension.UTIL.stringToDimension(text)));
+        super(color, new Rectangle.Simple(row, col, calcDimentionOfText(text)));
         setText(text);
     }
 
@@ -138,12 +150,12 @@ public class TextComponent extends BoundedComponent<TextComponent> {
     }
 
     public synchronized void setTextAndResize(String text) {
-        this.resize(Dimension.UTIL.stringToDimension(text));
+        this.resize(calcDimentionOfText(text));
         this.setText(text);
     }
 
     public void setTextAndResize(CleanString text) {
-        this.resize(Dimension.UTIL.stringToDimension(text));
+        this.resize(calcDimentionOfText(text));
         this.setText(text);
     }
 

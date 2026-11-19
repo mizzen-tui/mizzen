@@ -96,4 +96,83 @@ public class ResizeRulesTest extends TestCase {
         assertEquals(10, pane.getHeight());
         assertEquals(30, pane.getWidth());
     }
+
+    // a screen of 20 rows: a title, the steps, a fold (closed: 3 rows), the log that fills, a status line
+    private static class Screen {
+        final VerticalPanel stack = new VerticalPanel();
+        final BoundedComponent.DONOTHING log = box(3, 40), status = box(1, 40);
+        final mizzen.components.CollapsiblePanel fold;
+
+        Screen(int foldRows) {
+            fold = new mizzen.components.CollapsiblePanel("Output", box(foldRows, 38));
+            stack.add(box(1, 40));
+            stack.add(box(5, 40));
+            stack.add(fold);
+            stack.add(log);
+            stack.add(status);
+            stack.onResizeExpandDown(log);
+            stack.resize(new Dimension.Simple(20, 40));
+        }
+
+        int rowsUsed() {
+            int rows = 0;
+            for (mizzen.components.Component<?> c : stack.getChildren()) {
+                rows += c.getHeight();
+            }
+            return rows;
+        }
+    }
+
+    /** a sibling of the fill that grows by itself (a fold opening) takes its rows from the fill, and gives them back */
+    public void testAGrowingSiblingTakesItsRowsFromTheFill() {
+        Screen screen = new Screen(6);
+        assertEquals(10, screen.log.getHeight());
+        screen.fold.setOpen(true);
+        assertEquals("the fold's 6 rows from the log", 4, screen.log.getHeight());
+        assertEquals("the screen is still 20 rows", 20, screen.rowsUsed());
+        screen.fold.setOpen(false);
+        assertEquals("given back", 10, screen.log.getHeight());
+    }
+
+    /** a sibling that grows by more than the fill has: once it shrinks again, the fill has all its rows back */
+    public void testRowsComeBackAfterASiblingGrewPastTheFill() {
+        Screen screen = new Screen(15);
+        screen.fold.setOpen(true);
+        assertEquals(0, screen.log.getHeight());
+        screen.fold.setOpen(false);
+        assertEquals("all 10 back", 10, screen.log.getHeight());
+        assertEquals(20, screen.rowsUsed());
+    }
+
+    /** an empty child (0 rows in a stack, 0 columns in a row) takes no room: the next one goes where it is */
+    public void testAnEmptyChildTakesNoRoom() {
+        VerticalPanel stack = new VerticalPanel();
+        BoundedComponent.DONOTHING top = box(2, 10), empty = box(0, 10), below = box(1, 10);
+        stack.add(top);
+        stack.add(empty);
+        stack.add(below);
+        assertEquals("right under the top", 2, stack.getPositionRelativeToParent(below).getRow());
+        assertEquals(3, stack.getHeight());
+
+        HorizontalPanel row = new HorizontalPanel(Colors.DEFAULT_COLOR, 1);
+        BoundedComponent.DONOTHING left = box(1, 5), narrow = box(1, 0), right = box(1, 5);
+        row.add(left);
+        row.add(narrow);
+        row.add(right);
+        assertEquals("the empty one's gap only: 5 + 1, then 1", 7, row.getPositionRelativeToParent(right).getCol());
+    }
+
+    /** an empty text is a blank line: one row in a stack; in a row, no columns */
+    public void testABlankLineIsALine() {
+        VerticalPanel stack = new VerticalPanel();
+        mizzen.components.TextComponent first = new mizzen.components.TextComponent("first");
+        mizzen.components.TextComponent blank = new mizzen.components.TextComponent("");
+        mizzen.components.TextComponent second = new mizzen.components.TextComponent("second");
+        stack.add(first);
+        stack.add(blank);
+        stack.add(second);
+        assertEquals("1x0", blank.getHeight() + "x" + blank.getWidth());
+        assertEquals("a blank row between", 2, stack.getPositionRelativeToParent(second).getRow());
+        assertEquals(3, stack.getHeight());
+    }
 }
