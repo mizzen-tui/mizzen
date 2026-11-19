@@ -2,6 +2,7 @@ package mizzen.components.composite;
 
 import mizzen.components.BoundedComponent;
 import mizzen.controlcodes.color.Colors;
+import mizzen.geom.CanResize;
 import mizzen.geom.Dimension;
 import junit.framework.TestCase;
 
@@ -104,14 +105,25 @@ public class ResizeRulesTest extends TestCase {
         final mizzen.components.CollapsiblePanel fold;
 
         Screen(int foldRows) {
+            this(foldRows, false);
+        }
+
+        Screen(int foldRows, boolean squeezeToFit) {
             fold = new mizzen.components.CollapsiblePanel("Output", box(foldRows, 38));
             stack.add(box(1, 40));
             stack.add(box(5, 40));
             stack.add(fold);
             stack.add(log);
             stack.add(status);
-            stack.onResizeExpandDown(log);
+            CanResize.ExpandOnResize fill = stack.onResizeExpandDown(log);
+            if (squeezeToFit) {
+                fill.squeezeToFit();
+            }
             stack.resize(new Dimension.Simple(20, 40));
+        }
+
+        int statusRow() {
+            return stack.getPositionRelativeToParent(status).getRow();
         }
 
         int rowsUsed() {
@@ -174,5 +186,55 @@ public class ResizeRulesTest extends TestCase {
         assertEquals("1x0", blank.getHeight() + "x" + blank.getWidth());
         assertEquals("a blank row between", 2, stack.getPositionRelativeToParent(second).getRow());
         assertEquals(3, stack.getHeight());
+    }
+
+    /** without squeezeToFit, a sibling that grows past the room left pushes the last rows out (the panel clips them) */
+    public void testWithoutSqueezeToFitTheStackGoesPastItsSize() {
+        Screen screen = new Screen(15);
+        screen.fold.setOpen(true);
+        assertEquals("1 + 5 + 18 (15, the title, the frame) + 0 + 1", 25, screen.rowsUsed());
+    }
+
+    /** with squeezeToFit, the sibling that grew gets only the rows left: the status line stays on the screen */
+    public void testSqueezeToFitGivesTheGrownSiblingOnlyTheRowsLeft() {
+        Screen screen = new Screen(15, true);
+        screen.fold.setOpen(true);
+        assertEquals("the log at its least", 0, screen.log.getHeight());
+        assertEquals("the fold: 20 - 1 - 5 - 1", 13, screen.fold.getHeight());
+        assertEquals(20, screen.rowsUsed());
+        assertEquals("the last row", 19, screen.statusRow());
+    }
+
+    /** a squeezed sibling goes back to its own size when it shrinks: closed, the fold has 3 rows, the log the rest */
+    public void testASqueezedSiblingIsReleasedWhenItShrinks() {
+        Screen screen = new Screen(15, true);
+        screen.fold.setOpen(true);
+        screen.fold.setOpen(false);
+        assertEquals(3, screen.fold.getHeight());
+        assertEquals(10, screen.log.getHeight());
+        assertEquals(20, screen.rowsUsed());
+        screen.fold.setOpen(true);
+        assertEquals("squeezed again", 13, screen.fold.getHeight());
+        assertEquals(19, screen.statusRow());
+    }
+
+    /** a sibling that grows within the room the fill has is not squeezed: the fill gives the rows, as without it */
+    public void testSqueezeToFitLeavesASiblingThatFits() {
+        Screen screen = new Screen(6, true);
+        screen.fold.setOpen(true);
+        assertEquals("the fold its own 9 rows", 9, screen.fold.getHeight());
+        assertEquals(4, screen.log.getHeight());
+    }
+
+    /** so far only for a panel's onResizeExpandDown without a percent */
+    public void testSqueezeToFitOnAPercentRuleThrows() {
+        VerticalPanel stack = new VerticalPanel();
+        BoundedComponent.DONOTHING top = box(3, 10);
+        stack.add(top);
+        try {
+            stack.onResizeExpandDown(top, 40).squeezeToFit();
+            fail("a percent rule can't squeeze yet");
+        } catch (UnsupportedOperationException expected) {
+        }
     }
 }

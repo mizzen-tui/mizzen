@@ -117,10 +117,11 @@ public class AbstractComponentWrappper<T extends Component<?>>  extends  Abstrac
         return getWrappedComponent();
     }
 
+    /** d: the new size; null: its own size again (the wrapped component's, e.g. a panel's from its children) */
     @Override
     public void resize(Dimension d) {
         
-        if (this.isSameDimension(d)) {
+        if (d != null && this.isSameDimension(d)) {
             return ;
         }
         

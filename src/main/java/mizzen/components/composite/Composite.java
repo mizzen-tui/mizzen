@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.ConcurrentModificationException;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.ListIterator;
 import java.util.Map;
@@ -14,6 +15,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import mizzen.components.AbstractComponent;
+import mizzen.components.AbstractComponentWrappper;
 import mizzen.components.ChildComponentManager;
 import mizzen.components.Component;
 import mizzen.components.GetComponentAtOffset;
@@ -365,10 +367,80 @@ public class Composite extends AbstractComponent<Composite>
         }
         ExpandOnResize childResizeRule = percent>0 
                 ? new  ExpandDownByPercent(getInnerRectangle(), Position.ZERO,  child, (CanResize)child.component, percent)
-                : new  ExpandDown(getInnerRectangle(), Position.ZERO,  child, (CanResize)child.component);
+                : new  ExpandDown(getInnerRectangle(), Position.ZERO,  child, (CanResize)child.component)
+                        .squeezeWith(new ChildSqueezer(child));    // used only if squeezeToFit() is asked for
 
         addChildResizeRule(child, childResizeRule.leaveRoomAfter(() -> roomAfter(child)));
         return childResizeRule;
+    }
+
+    /**
+     * This panel's side of a fill rule's squeezeToFit (ExpandOnResize.squeezeToFit): it finds the sibling that grew,
+     * squeezes it and releases it. The rule runs with the panel's size only, so the sibling that grew is the one
+     * taller than the rule saw last time.
+     * <pre>
+     *     last time: title 1, steps 5, fold 3, log 10, status 1     now: fold 17     -> the fold grew
+     * </pre>
+     * Only a panel, or a component that wraps one, is squeezed: it is released with resize(null), "your own size",
+     * which they take. Any other sibling that grows is clipped, as without squeezeToFit.
+     */
+    private class ChildSqueezer implements ExpandOnResize.Squeezer {
+        private final ComponentWithOffset fill;
+        private final Map<Component<?>, Integer> heightsSeen = new IdentityHashMap<>();
+        private Component<?> squeezed;      // squeezed now
+        private Component<?> released;      // released by the last release(): squeezed again first if still over
+
+        ChildSqueezer(ComponentWithOffset fill) {
+            this.fill = fill;
+        }
+
+        @Override
+        public void release() {
+            released = squeezed;
+            squeezed = null;
+            if (released != null) {
+                ((CanResize) released).resize(null);
+            }
+        }
+
+        @Override
+        public void squeezeIfOver(int excess) {
+            Component<?> grown = released != null && isVisibleChild(released) ? released : grownSinceLastTime();
+            released = null;
+            if (excess > 0 && grown != null) {
+                ((CanResize) grown).resize(new Dimension.Simple(Math.max(0, grown.getHeight() - excess), grown.getWidth()));
+                squeezed = grown;
+            }
+            heightsSeen.clear();
+            for (ComponentWithOffset c : getVisibleChildrenComponentsWithOffset()) {
+                heightsSeen.put(c.component, c.component.getHeight());
+            }
+        }
+
+        // the visible sibling, not the fill, that grew the most since last time and can be squeezed; null: none
+        private Component<?> grownSinceLastTime() {
+            Component<?> grown = null;
+            int most = 0;
+            for (ComponentWithOffset c : getVisibleChildrenComponentsWithOffset()) {
+                Integer seen = heightsSeen.get(c.component);
+                int grewBy = seen == null ? 0 : c.component.getHeight() - seen;
+                if (c != fill && grewBy > most && squeezable(c.component)) {
+                    grown = c.component;
+                    most = grewBy;
+                }
+            }
+            return grown;
+        }
+
+        private boolean isVisibleChild(Component<?> component) {
+            return getVisibleChildrenComponentsWithOffset().stream().anyMatch(c -> c.component == component);
+        }
+
+        private boolean squeezable(Component<?> component) {
+            return component instanceof Composite
+                    || (component instanceof AbstractComponentWrappper
+                            && ((AbstractComponentWrappper<?>) component).getWrappedComponent() instanceof Composite);
+        }
     }
 
     /**

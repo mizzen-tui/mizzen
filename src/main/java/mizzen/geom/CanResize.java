@@ -214,6 +214,8 @@ public interface CanResize {
         private CanResize targetToResize;
         private Supplier<Dimension> roomAfter = () -> Dimension.ZERO;
         private int atLeast = 0;
+        private Squeezer squeezer;              // made by the panel that made this rule; null: made elsewhere
+        private boolean squeezeToFit = false;   // asked for (squeezeToFit): the squeezer is used
 
         public ExpandOnResize(Rectangle anchorComponent, Position targetOffsetPosition, Rectangle targetComponent,
                 CanResize targetToResize) {
@@ -237,6 +239,51 @@ public interface CanResize {
         public ExpandOnResize leaveRoomAfter(Supplier<Dimension> roomAfter) {
             this.roomAfter = roomAfter;
             return this;
+        }
+
+        /**
+         * The panel's side of squeezeToFit(): it knows the panel's children, which this rule does not. The panel that
+         * makes the rule hands one over (Composite.onResizeExpandDown).
+         */
+        public interface Squeezer {
+            /** the child squeezed last time, if any, goes back to its own size, before the room is shared out again */
+            void release();
+
+            /** the stack is excess rows too tall with the fill at its least: the child that grew gives them up */
+            void squeezeIfOver(int excess);
+        }
+
+        /** set by the panel that makes the rule: see squeezeToFit() */
+        public ExpandOnResize squeezeWith(Squeezer squeezer) {
+            this.squeezer = squeezer;
+            return this;
+        }
+
+        /**
+         * In a panel sized from outside (a screen of fixed height), the fill gives its rows to a sibling that grows.
+         * Once the fill is down to its least (atLeast) and the stack is still too tall, the sibling that grew gets
+         * only the rows left, instead of the last rows being cut off; when it shrinks again (or rows free up), it
+         * goes back to its own size and the fill takes the rest. Without it, the panel clips, as it always has.
+         * <pre>
+         *     screen.onResizeExpandDown(log).squeezeToFit();
+         *     fold.setOpen(true);     // more rows than the log has: the log 0 rows, the fold the rest, the status line kept
+         *     fold.setOpen(false);    // the fold back to its own size, the log the rest
+         * </pre>
+         * Only rows, so far, and only for a rule made by a panel's onResizeExpandDown (without a percent): others throw.
+         * A sibling is squeezed with resize(..) and released with resize(null): a panel, or a component that wraps one.
+         */
+        public ExpandOnResize squeezeToFit() {
+            if (squeezer == null || ! (this instanceof ExpandDown)) {
+                throw new UnsupportedOperationException(getClass().getSimpleName()
+                        + ": squeezeToFit is only for a rule made by a panel's onResizeExpandDown(child), so far");
+            }
+            this.squeezeToFit = true;
+            return this;
+        }
+
+        /** the squeezer, when squeezeToFit() was asked for; else null */
+        protected Squeezer activeSqueezer() {
+            return squeezeToFit ? squeezer : null;
         }
 
         /** from the child's row to the parent's bottom, less the rows the siblings below it need */
@@ -297,9 +344,21 @@ public interface CanResize {
             this(container, targetOffsetPosition, targetComponent, targetComponent);
         }
 
+        /**
+         * The child takes the rows down to the bottom. With squeezeToFit: the sibling squeezed last time is released
+         * first, so the share is worked out from the siblings' own sizes; then, if the stack is still too tall with
+         * the child at its least, the sibling that grew is squeezed by the rows over.
+         */
         @Override
         public void resize(Dimension d) {
+            Squeezer squeezer = activeSqueezer();
+            if (squeezer != null) {
+                squeezer.release();
+            }
             resizeTarget(new Dimension.Simple(notUnderAtLeast(heightToBottom()), getTargetComponent().getWidth()));
+            if (squeezer != null) {
+                squeezer.squeezeIfOver(getTargetComponent().getHeight() - heightToBottom());
+            }
         }
 
     }

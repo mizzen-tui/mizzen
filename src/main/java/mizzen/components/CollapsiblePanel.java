@@ -1,5 +1,6 @@
 package mizzen.components;
 
+import mizzen.components.composite.Composite;
 import mizzen.components.composite.VerticalPanel;
 import mizzen.components.input.Button;
 import mizzen.controlcodes.color.Color;
@@ -165,6 +166,13 @@ public class CollapsiblePanel extends AbstractComponentWrappper<VerticalPanel>  
     }
 
     private boolean resizing = false;
+
+    /**
+     * d: the size it is given (see the class comment); null: its own size again - as wide as its content, as high as
+     * open or closed needs - as when it was never sized. A panel that squeezes it to fit (squeezeToFit) releases it
+     * that way. The content goes back to its own size too, if it is a panel or wraps one; other content keeps the
+     * size it was last given.
+     */
     @Override
     public void resize(Dimension d) {
         if (resizing) { // super(ancestor) can indirectly call child again - we stop that
@@ -172,6 +180,17 @@ public class CollapsiblePanel extends AbstractComponentWrappper<VerticalPanel>  
         }
         resizing = true;
         try {
+            if (d == null) {
+                sizeGiven = null;
+                if (panelToHide instanceof Composite
+                        || (panelToHide instanceof AbstractComponentWrappper
+                                && ((AbstractComponentWrappper<?>) panelToHide).getWrappedComponent() instanceof Composite)) {
+                    ((CanResize) panelToHide).resize(null);
+                }
+                fitTitle(panelToHide.getWidth());
+                super.resize(null);
+                return;
+            }
             sizeGiven = d;
             boolean open = isOpen();
             int height = heightFor(open, d.getHeight());
