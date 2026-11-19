@@ -324,9 +324,27 @@ public class ScrollableComponent  extends ComponentWithFocus<Composite, Scrollab
 //        positionFooterText();
         handleResizeDependants(d);
         layOutFooter();                                  // after the resize rules: they may change footer parts (search)
+        keepViewInRange();
 
         markAsDirty();
         this.componentBeingViewed.markAsDirty();
+    }
+
+    /**
+     * After a resize, scrolls back if the view would show empty space past the content's end: a pane made taller
+     * while scrolled to the bottom then shows more of the lines above, not blank rows below.
+     * <pre>
+     *     30 lines, 9 rows tall, showing lines 22-30; resized to 12 rows: shows 19-30 (not 22-30 and 3 blank rows)
+     * </pre>
+     * Not scrolled that far, nothing moves. The same for columns.
+     */
+    private void keepViewInRange() {
+        Position at = getOffsetIntoSource();
+        int lastRow = Math.max(0, componentBeingViewed.getHeight() - viewer.getHeight());
+        int lastCol = Math.max(0, componentBeingViewed.getWidth() - viewer.getWidth());
+        if (at.getRow() > lastRow || at.getCol() > lastCol) {
+            setViewOffset(Math.min(at.getRow(), lastRow), Math.min(at.getCol(), lastCol));
+        }
     }
     
     @Override
