@@ -5,6 +5,7 @@ import mizzen.components.input.Button;
 import mizzen.controlcodes.color.Color;
 import mizzen.geom.CanResize;
 import mizzen.geom.Dimension;
+import mizzen.util.RecursionGuard;
 import mizzen.util.StringUtils;
 
 /**
@@ -44,7 +45,7 @@ public class CollapsiblePanel extends AbstractComponentWrappper<VerticalPanel>  
 
     /** color, borderColor: null for the theme's (the frame then follows the panel's colour) */
     public CollapsiblePanel(Color color, Color borderColor, Component<?> titleComponent, Component<?> panelToHide) {
-        super(color, new VerticalPanel());
+        super(color, new Frame());
         this.getWrappedComponent().setBorderColor(borderColor);
 
         this.panelToHide = panelToHide;
@@ -57,6 +58,7 @@ public class CollapsiblePanel extends AbstractComponentWrappper<VerticalPanel>  
 
         this.getWrappedComponent().add(titleBanner);
         this.getWrappedComponent().add(panelToHide);
+        ((Frame) this.getWrappedComponent()).onContentResized(panelToHide, this::contentResized);
 
         // a push button: its "change" is a press
         openCloseButton.onChange((te) -> setOpen( ! isOpen()));
@@ -118,6 +120,47 @@ public class CollapsiblePanel extends AbstractComponentWrappper<VerticalPanel>  
         if (room > 0) {
             spacer = new TextComponent(StringUtils.repeat(" ", room));
             titleBanner.insertComponent(1, spacer);
+        }
+    }
+
+    private final RecursionGuard contentResizedGuard = new RecursionGuard();
+
+    /**
+     * Content filled or changed after the fold was made (a program building a screen piece by piece): never sized
+     * from outside, the fold is as wide as its content, open or closed, so the title bar is fitted again. Sized from
+     * outside, its width is fixed and resize(..) fits the title.
+     * <pre>
+     *     CollapsiblePanel fold = new CollapsiblePanel("Output", log);   // log empty: the title bar fits a width of 0
+     *     log.addText("copying 1 of 24");                                // the title bar now spans the log's width
+     * </pre>
+     */
+    private void contentResized() {
+        contentResizedGuard.execute(() -> {
+            if (sizeGiven == null) {
+                fitTitle(panelToHide.getWidth());
+            }
+        });
+    }
+
+    /**
+     * The frame's panel, which also reports a change in the content's size while the content is hidden: a hidden
+     * child doesn't count toward a panel's size, so its change would stop here and the fold would not hear it.
+     */
+    private static class Frame extends VerticalPanel {
+        private Component<?> content;
+        private Runnable onContentResized;
+
+        void onContentResized(Component<?> content, Runnable onContentResized) {
+            this.content = content;
+            this.onContentResized = onContentResized;
+        }
+
+        @Override
+        public void childResized(Component<?> child) {
+            super.childResized(child);
+            if (child == content && onContentResized != null) {
+                onContentResized.run();
+            }
         }
     }
 

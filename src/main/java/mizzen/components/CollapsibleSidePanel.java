@@ -1,6 +1,8 @@
 
 package mizzen.components;
 
+import java.util.function.Consumer;
+
 import mizzen.components.composite.Composite;
 import mizzen.components.input.Button;
 import mizzen.controlcodes.color.Color;
@@ -43,15 +45,24 @@ public class CollapsibleSidePanel
 
     private BorderedComponent borderedComponent;
     private Component<?> activeChild;
-    private Rectangle.Delegate anchorToActiveChildDelegate = new Rectangle.Delegate(null);
+    // the button's anchor: the shown child, but never narrower than the button inside the frame. Content that is
+    // still empty (filled after the panel is made) is narrower than the button: anchored to its right edge, the
+    // button would start left of the panel (column -1) and a row would refuse the panel.
+    private Rectangle.Delegate anchorToActiveChildDelegate = new Rectangle.Delegate(null) {
+        @Override
+        public int getWidth() {
+            return Math.max(super.getWidth(), toggleButton.getWidth() + 2);
+        }
+    };
     private State state = State.EXPANDED;
+    private boolean sizedFromOutside = false;   // resize(..) was called: a parent sizes this panel, not its content
 
     public CollapsibleSidePanel(Component<?> content) {
         this(null, content);
     }
 
     public CollapsibleSidePanel(Color color, Component<?> content) {
-        super(color, new Composite());
+        super(color, new Frame());
 
         if (content == null) {
             throw new NullPointerException("content");
@@ -87,6 +98,37 @@ public class CollapsibleSidePanel
         panel.keepOnTop(toggleButton);
 
         toggleButton.onChange(te -> setCollapsed(te, state != State.COLLAPSED));
+
+        ((Frame) panel).beforeChildResized = this::followContent;
+    }
+
+    /**
+     * Content filled or changed after the panel was made (a program building a screen piece by piece): open and not
+     * sized from outside, the panel goes back to its natural size - its children's - so it takes the content's new
+     * size, and shrinks again to the strip when closed. (Showing a child fixes the panel at that child's size.)
+     * <pre>
+     *     CollapsibleSidePanel side = new CollapsibleSidePanel(files);   // files empty: a frame and the button
+     *     files.addText("deploy.sh");                                    // the panel widens to the list
+     * </pre>
+     * The change then goes on as usual (Composite.childResized).
+     */
+    private void followContent(Component<?> child) {
+        if (child == activeChild && state == State.EXPANDED && ! sizedFromOutside) {
+            getWrappedComponent().setBounds(null);
+        }
+    }
+
+    /** the panel's Composite, which lets the side panel see a child's change of size first (followContent) */
+    private static class Frame extends Composite {
+        private Consumer<Component<?>> beforeChildResized;
+
+        @Override
+        public void childResized(Component<?> child) {
+            if (beforeChildResized != null) {
+                beforeChildResized.accept(child);
+            }
+            super.childResized(child);
+        }
     }
 
     public State getState() {
@@ -159,6 +201,12 @@ public class CollapsibleSidePanel
         if (next == State.EXPANDED) {
             RecursionGuard childResizeGuard = new RecursionGuard();
             panel.setOnResizeRule((size) -> {
+                // only a size given from outside goes to the content: the panel's own size (the content's, or
+                // wider for the button while the content is still empty) would fix the content at that size,
+                // and content filled later could no longer grow (followContent)
+                if ( ! sizedFromOutside) {
+                    return;
+                }
                 childResizeGuard.execute(() -> {
                     Dimension newChildSize = new Dimension.Simple(size.getHeight(), size.getWidth());
                     ((CanResize) activeChild).resize(newChildSize);
@@ -224,6 +272,7 @@ public class CollapsibleSidePanel
         if (this.isSameDimension(dimension)) {
             return;
         }
+        sizedFromOutside = true;
         resizeGuard.execute(() -> {
             int height = dimension.getHeight();
 
