@@ -268,6 +268,19 @@ public class MouseEventOrchestrator {
             }
 
             /**
+             * The component under the mouse if it takes clicks but not keyboard focus (Focusable.takesFocusOnClick
+             * false - a scroll pane's scroll bar): presses and drags go to it straight away and focus stays where it
+             * was. It is still in the focus tree, so the change it raises reaches its onChange. null: not one.
+             */
+            private Clickable clickableWithoutFocus(Component<?> c) {
+                if (c instanceof Clickable && c.isEnabled() && ToFocusable.UTIL.isFocusable(c)
+                        && !ToFocusable.UTIL.toFocusable(c).takesFocusOnClick()) {
+                    return (Clickable) c;
+                }
+                return null;
+            }
+
+            /**
              * A click needs no focus either: the clickable between the component under the mouse and
              * the first focusable one above it - one that hands out no focusable, e.g. a LabelFor that
              * focuses its input. null: none (a focusable clickable is found the usual way, with focus).
@@ -340,6 +353,9 @@ public class MouseEventOrchestrator {
                     return true;
                 }
                 if (action == MOUSE_ACTION.DOWN_LEFT && clickableBelowFocus(componentClicked) != null) {
+                    return true;
+                }
+                if (clickableWithoutFocus(componentClicked) != null) {
                     return true;
                 }
 
@@ -434,6 +450,21 @@ public class MouseEventOrchestrator {
                         clickable.onClick(eventBus);
                         return;
                     }
+                }
+
+                // a press or a drag on a control that takes no focus from a click: to it, at the mouse's place in it
+                Clickable clickableTakingNoFocus = clickableWithoutFocus(componentClicked);
+                if (clickableTakingNoFocus != null) {
+                    Position clickableTopLeftOnCanvas = Component.UTIL.getCanvasOffsetFor((Component<?>) clickableTakingNoFocus);
+                    if (clickableTopLeftOnCanvas != null) {
+                        ApplicationMouseEvent mouseEventInClickable = new ApplicationMouseEvent(appMouseEvent.getSource(),
+                                appMouseEvent.getMouseAction(), clickableTopLeftOnCanvas.offsetTo(canvasPosition));   // the mouse, from the clickable's corner
+                        mouseEventInClickable.setEventBus(eventBus);
+                        clickableTakingNoFocus.onClick(mouseEventInClickable);
+                    } else {
+                        clickableTakingNoFocus.onClick(eventBus);      // not on the canvas: no position to give
+                    }
+                    return;
                 }
 
                 componentClicked = findFocusableParent.apply(componentClicked, false);

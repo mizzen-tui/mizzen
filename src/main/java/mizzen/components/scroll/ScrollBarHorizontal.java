@@ -283,6 +283,15 @@ public class ScrollBarHorizontal extends BoundedComponent<ScrollBarVertical>
         return tabStop;
     }
 
+    /**
+     * With its keys off (enableKeyEvents(false): a scroll pane's bar, whose pane handles the scroll keys) a click or a
+     * drag scrolls without taking keyboard focus, so the keys still reach the pane. With its keys on, as any control.
+     */
+    @Override
+    public boolean takesFocusOnClick() {
+        return handleKeyEvents;
+    }
+
     ChainedEventHandler eventHandlerContainer;
     ConditionalEventHandler conditionalHandler;
 

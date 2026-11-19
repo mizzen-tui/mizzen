@@ -135,6 +135,11 @@ If no path is found the event is not claimed and **nothing happens** (silently).
 
 Note steps 3 and 4 use two different trees (see §4).
 
+Exception (Nov 2026): a focusable that answers `takesFocusOnClick()` false gets presses and drags at once, and focus
+stays where it was - a scroll pane's scroll bar (`enableKeyEvents(false)`): the pane owns the scroll keys, so after a
+click on the bar UP / DOWN must still reach the pane. Before, the click moved focus to the bar, which ignores keys, and
+the keys went dead until TAB. The bar stays in the focus tree, so its change still reaches its `onChange` (§2.5).
+
 ### 2.5 The focus tree also delivers non-key events
 
 `DefaultFocusManager` does more than keyboard focus. For any event that reaches it, it

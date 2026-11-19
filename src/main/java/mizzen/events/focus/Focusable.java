@@ -61,6 +61,17 @@ public interface Focusable extends FocusBehaviour, ConditionalEventHandler {
     }
 
     /**
+     * Does a mouse click (or drag) on this move keyboard focus to it? false: the click is delivered (onClick) and
+     * focus stays where it was - for a control that is only the mouse's, whose keys belong to something else. Example:
+     * a scroll pane's scroll bar - the pane handles the scroll keys, so after a click on the bar UP and DOWN must
+     * still reach the pane. It stays in the focus tree all the same: its change events still reach its onChange.
+     * Default: true.
+     */
+    default boolean takesFocusOnClick() {
+        return true;
+    }
+
+    /**
      * A nav key (e.g. TAB) was pressed while focusedLeaf, somewhere inside this, has focus:
      * where should focus go next? A plain component (not a focus manager) has nothing inside it, so it answers DONE
      * ("not me - ask my parent"). Focus managers decide among their children (see FocusManager.UTIL.advance).
