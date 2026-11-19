@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.TreeSet;
+import java.util.function.IntSupplier;
 
 import mizzen.controlcodes.color.Color;
 import mizzen.geom.Align;
@@ -70,6 +71,11 @@ public class SimpleBorder extends BoundedComponent<SimpleBorder>
     private Position     footerPosition;
     private Align        footerAlign;
 
+    // a component on the right line - example .. a scroll bar beside the view it scrolls (use setRightLineComponent)
+    private Component<?> rightLineComponent;
+    private IntSupplier  rightLineRow = () -> -1;          // the row it goes on, from its owner's layout; -1: not drawn
+    private int          rightLineDrawnRow = -1;           // the row it was drawn at last; -1: not drawn
+
     public SimpleBorder(Color color, Rectangle rect) {
         super(color, rect);
         this.border = new RectangleComponent(color, rect);
@@ -123,6 +129,9 @@ public class SimpleBorder extends BoundedComponent<SimpleBorder>
         }
         if (this.footerComponent != null && child == this.footerComponent && this.footerPosition != null) {
             return new Position.Simple(this.footerPosition); // return back a simple pos from a computed pos
+        }
+        if (child != null && child == this.rightLineComponent) {
+            return new Position.Simple(Math.max(1, rightLineRow.getAsInt()), this.getWidth() - 1);
         }
         return null;
     }
@@ -192,6 +201,26 @@ public class SimpleBorder extends BoundedComponent<SimpleBorder>
                 drawFooterClipped(segments);
             }
         }
+        drawRightLineComponent(segments);
+    }
+
+    // the right line's component at its row in the last column, cut to stop above the bottom line
+    private void drawRightLineComponent(IScreenLineSegmentsBuffer segments) {
+        rightLineDrawnRow = -1;
+        int row = rightLineComponent == null || this.getHeight() < 3 || this.getWidth() < 2 ? -1 : rightLineRow.getAsInt();
+        if (row < 1) {
+            return;
+        }
+        rightLineDrawnRow = row;
+        int col = this.getWidth() - 1;
+        TreeSet<ScreenLineSegment> cut = ScreenLineSegment.UTIL.makeCollection(null);
+        for (ScreenLineSegment segment : rightLineComponent.getSegmentsBuffer().getSegments()) {
+            if (row + segment.getRow() < this.getHeight() - 1) {
+                cut.add(new SegmentImpl(segment.getColors(), new Position.Simple(row + segment.getRow(), col + segment.getCol()),
+                                        segment.getText()));
+            }
+        }
+        segments.merge(cut);
     }
 
     private static String repeat(char c, int count) {
@@ -403,10 +432,16 @@ public class SimpleBorder extends BoundedComponent<SimpleBorder>
      * Takes over another border's top line: its parts (the same components) and the title's colour - for a border made
      * again as its owner's size changes (Composite).
      */
-    public SimpleBorder takeTitleLineFrom(SimpleBorder old) {
-        this.titleColor = old.titleColor;
+    public SimpleBorder takeTitleLineFrom(SimpleBorder otherBorder) {
+        this.titleColor = otherBorder.titleColor;
+        if (otherBorder.rightLineComponent != null) {                   // and the right line's component, with its row
+            Component<?> component = otherBorder.rightLineComponent;
+            IntSupplier row = otherBorder.rightLineRow;
+            otherBorder.setRightLineComponentAt(null, null);
+            setRightLineComponentAt(component, row);
+        }
         for (int i = 0; i < titleParts.length; i++) {
-            TitlePart from = old.titleParts[i];
+            TitlePart from = otherBorder.titleParts[i];
             TitlePart to = titleParts[i];
             clear(to);
             to.text = from.text;
@@ -508,6 +543,39 @@ public class SimpleBorder extends BoundedComponent<SimpleBorder>
         return this;
     }
 
+    /**
+     * A component on the right line, its first row at the row row gives (inside this border's rows: 1 is the first
+     * under the top line; under 1: not drawn) and cut to stop above the bottom line - a scroll bar beside the view it
+     * scrolls (Composite.setRightLineComponent works the row out from where the view is). This border draws it, so it
+     * is its parent; null takes it off. One at a time: a new one replaces the one before.
+     * <pre>
+     *     border.setRightLineComponentAt(bar, () -> viewRow + 1);
+     * </pre>
+     */
+    public SimpleBorder setRightLineComponentAt(Component<?> component, IntSupplier row) {
+        if (this.rightLineComponent != null && this.rightLineComponent.getParentContainer() == this) {
+            this.rightLineComponent.setParentContainer(null);          // the one before leaves: one parent at a time
+        }
+        this.rightLineComponent = component;
+        this.rightLineRow = component == null || row == null ? () -> -1 : row;
+        if (component != null) {
+            component.setParentContainer(this);
+        }
+        this.markAsDirty();
+        return this;
+    }
+
+    public Component<?> getRightLineComponent() {
+        return rightLineComponent;
+    }
+
+    /** the right line's component moved or went (its row changed since it was drawn): draw again */
+    public void checkRightLineComponent() {
+        if (rightLineComponent != null && rightLineRow.getAsInt() != rightLineDrawnRow) {
+            markAsDirty();
+        }
+    }
+
     public SimpleBorder setFooter(String footerText) {
         setFooter( footerText, Align.RIGHT);
         return this;
@@ -563,14 +631,17 @@ public class SimpleBorder extends BoundedComponent<SimpleBorder>
      */
     public Collection<? extends Component<?>> getChildren() {
         List<Component<?>> parts = getTitleLineParts();
-        if (parts.isEmpty() && footerComponent == null) {
+        if (parts.isEmpty() && footerComponent == null && rightLineComponent == null) {
            return Collections.singleton(this.border);
         }
-        List<Component<?>> children = new ArrayList<Component<?>>(5);
+        List<Component<?>> children = new ArrayList<Component<?>>(6);
         children.add(this.border);
         children.addAll(parts);
         if (footerComponent != null) {
             children.add(this.footerComponent);
+        }
+        if (rightLineComponent != null) {
+            children.add(this.rightLineComponent);
         }
         return children;
     }
@@ -581,6 +652,25 @@ public class SimpleBorder extends BoundedComponent<SimpleBorder>
      */
     public Component<?> getTitleLinePartAt(Position offset) {
         return titleLinePartAt(offset, false);
+    }
+
+    /**
+     * the component on the border at offset, as drawn: one given for the top line (as getTitleLinePartAt) or the right
+     * line's (setRightLineComponent); null: none there
+     */
+    public Component<?> getComponentOnTheLinesAt(Position offset) {
+        Component<?> onTheTopLine = titleLinePartAt(offset, false);
+        return onTheTopLine != null ? onTheTopLine : rightLineComponentAt(offset);
+    }
+
+    // the right line's component at offset, where it is now (its row as drawing would put it); null: not there
+    private Component<?> rightLineComponentAt(Position offset) {
+        int row = rightLineComponent == null ? -1 : rightLineRow.getAsInt();
+        if (row < 1 || offset.getCol() != this.getWidth() - 1 || offset.getRow() >= this.getHeight() - 1) {
+            return null;
+        }
+        Position inside = offset.offsetAdd(new Position.Simple(row, this.getWidth() - 1).negate());
+        return rightLineComponent.containsPosition(inside) ? GetComponentAtOffset.UTIL.getComponentAtOffset(rightLineComponent, inside) : null;
     }
 
     private Component<?> titleLinePartAt(Position offset, boolean withText) {
@@ -605,6 +695,10 @@ public class SimpleBorder extends BoundedComponent<SimpleBorder>
         Component<?> onTheTopLine = titleLinePartAt(offset, true);   // the text title too, as before
         if (onTheTopLine != null) {
             return onTheTopLine;
+        }
+        Component<?> onTheRightLine = rightLineComponentAt(offset);
+        if (onTheRightLine != null) {
+            return onTheRightLine;
         }
         if (left.isEmpty() && middle.isEmpty() && right.isEmpty() && footerComponent == null) {
             return this;

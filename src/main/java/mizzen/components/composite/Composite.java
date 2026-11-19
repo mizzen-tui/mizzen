@@ -745,15 +745,15 @@ public class Composite extends AbstractComponent<Composite>
     // made again as the size changes: it keeps the colours given to it, never resolved ones (those would be fixed in the
     // new border, deaf to a later theme); given none, it follows this panel
     protected void rebuildBorder(Rectangle borderSize) {
-        SimpleBorder old = border;
-        Color sbColor = old != null ? old.getOwnColor() : this.getOwnColor();
-        Color bColor = old != null ? old.getOwnBorderColor() : this.getOwnColor();
+        SimpleBorder previousBorder = border;
+        Color sbColor = previousBorder != null ? previousBorder.getOwnColor() : this.getOwnColor();
+        Color bColor = previousBorder != null ? previousBorder.getOwnBorderColor() : this.getOwnColor();
         this.border = new SimpleBorder(sbColor, borderSize);
         this.border.setThemeColor((theme) -> getColor());
         this.border.setBorderColor(bColor);
         this.border.setParentContainer(this);
-        if (old != null) {
-            this.border.takeTitleLineFrom(old);                  // the title and the parts beside it, the same components
+        if (previousBorder != null) {
+            this.border.takeTitleLineFrom(previousBorder);                  // the title and the parts beside it, the same components
         }
     }
 
@@ -775,6 +775,10 @@ public class Composite extends AbstractComponent<Composite>
                 this.bounds = calcBorderSize(this.bounds);
                 rebuildBorder(this.bounds);
             } else {
+                if (this.border != null) {
+                    this.border.setRightLineComponentAt(null, null);   // no line to be on: its owner sees false next time
+                }
+                this.rightLineBeside = null;
                 this.border = null;
             }
         }
@@ -1039,6 +1043,9 @@ public class Composite extends AbstractComponent<Composite>
     }
 
     public Composite remove(Component<?> component) {
+        if (component != null && component == rightLineBeside) {
+            setRightLineComponent(null, component);               // it takes its component on the right line with it
+        }
         removeOneComponent(component);
         fullrecalcDim();
         markAsDirty();
@@ -1360,6 +1367,9 @@ public class Composite extends AbstractComponent<Composite>
                 this.onResizeService.resize(this.getPreferredRectangleForLayout());
             });
         }
+        if (border != null) {
+            border.checkRightLineComponent();                   // its neighbour moved or was hidden: the border draws again
+        }
         drawBorderIfNeeded(segments);
         if (DRAW_VIA_PARTS /*&& children != null && children.size()>1*/) {
             clearComputedChildPositionsIfNeeded();
@@ -1537,9 +1547,9 @@ public class Composite extends AbstractComponent<Composite>
             }
         }
         if (this.hasBorder()) {
-            Component<?> onTheTopLine = border.getTitleLinePartAt(offset);   // a part on the border: a control, the title
-            if (onTheTopLine != null) {
-                return onTheTopLine;
+            Component<?> onTheLines = border.getComponentOnTheLinesAt(offset);   // on the border: a control, the title, a scroll bar
+            if (onTheLines != null) {
+                return onTheLines;
             }
             offset = offset.offsetAdd(-1, -1);
         }
@@ -1593,6 +1603,36 @@ public class Composite extends AbstractComponent<Composite>
         if (hasBorder()) {
             this.border.hilite();
         }
+    }
+
+    private Component<?> rightLineBeside;      // the child whose component is on the border's right line; null: none
+
+    /**
+     * component on the border's right line, level with the child beside, only while beside is shown: the border
+     * draws it (its parent), at the row beside is on now, so it follows beside as it moves. See
+     * HasTitleAndBorder.setRightLineComponent. Fails if beside is not a child of this panel.
+     */
+    @Override
+    public boolean setRightLineComponent(Component<?> component, Component<?> beside) {
+        if (border == null) {
+            return false;
+        }
+        if (component == null) {
+            if (beside != null && beside == rightLineBeside) {    // only the one who put it there takes it off
+                rightLineBeside = null;
+                border.setRightLineComponentAt(null, null);
+                markAsDirty();
+            }
+            return true;
+        }
+        findChildOrFail(beside, "setRightLineComponent");
+        rightLineBeside = beside;
+        border.setRightLineComponentAt(component, () -> {
+            ComponentWithOffset child = findChild(beside);
+            return child != null && child.visible ? child.getRow() + 1 : -1;     // + 1: under the top line
+        });
+        markAsDirty();
+        return true;
     }
 
     public void unHilite() {
