@@ -248,4 +248,15 @@ public class ResizeRulesTest extends TestCase {
         } catch (UnsupportedOperationException expected) {
         }
     }
+
+    /** resized to exactly its natural size, a panel is fixed at it all the same: a child growing later is clipped, not grown into */
+    public void testResizedToItsOwnSizeAPanelIsFixedAtIt() {
+        VerticalPanel stack = new VerticalPanel();
+        BoundedComponent.DONOTHING top = box(3, 20), grows = box(2, 20);
+        stack.add(top);
+        stack.add(grows);
+        stack.resize(new Dimension.Simple(5, 20));              // its natural size: 3 + 2
+        grows.resize(new Dimension.Simple(6, 20));
+        assertEquals("fixed at 5", 5, stack.getHeight());
+    }
 }

@@ -278,6 +278,11 @@ public class Composite extends AbstractComponent<Composite>
         resizeGuard.execute(() -> {
             // yes - size = null is valid; see setBounds(..)
             if (size != null && size.isSameDimension(this)) {
+                // the same size: nothing to lay out and no one to tell - returning here is a saving, and it keeps
+                // childResized from going round the tree again (some hierarchies would be called back). But the size
+                // is now given from outside, so it is fixed from here on: left elastic, a panel sized to exactly its
+                // natural size (a screen whose parts add up to it) would grow when a part grows, not share its rows
+                this.boundsFixed = true;
                 return;
             }
             boolean isFixed = this.boundsFixed;
