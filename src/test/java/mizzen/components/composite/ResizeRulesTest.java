@@ -128,7 +128,7 @@ public class ResizeRulesTest extends TestCase {
 
         int rowsUsed() {
             int rows = 0;
-            for (mizzen.components.Component<?> c : stack.getChildren()) {
+            for (mizzen.components.Component<?> c : stack.getAddedChildren()) {
                 rows += c.getHeight();
             }
             return rows;

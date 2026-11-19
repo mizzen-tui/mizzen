@@ -544,15 +544,10 @@ public interface FocusManager extends Focusable {
          * popups. Meeting self (the focus manager being worked out) goes into it: a wrapper and the
          * component whose focus manager it borrows are one node (e.g. MenuBar and its ButtonBar).
          * <p/>
-         * A panel's border is not one of its children, but the components on its top line (setTitleRight, a
-         * control) are TAB stops: they come first, as they are drawn above the children.
+         * A panel's border is one of its children - the first (Composite.getChildren) - so the components on its lines
+         * (setTitleRight, a control, a scroll bar on the right line) are found as any others are, the top line's first.
          */
         private static void addShownChildFocusables(List<Focusable> found, Object component, FocusManager self) {
-            if (component instanceof mizzen.components.composite.Composite) {
-                for (Object part : ((mizzen.components.composite.Composite) component).getTitleLineParts()) {
-                    addFocusableOrInside(found, part, self);
-                }
-            }
             if (!(component instanceof HasChildren)) {
                 return;
             }

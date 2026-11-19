@@ -938,8 +938,11 @@ public class Composite extends AbstractComponent<Composite>
         return this;
     }
 
-    /** is child shown (not hidden with hide())? false if it is not a child of this composite */
+    /** is child shown (not hidden with hide())? The border, if this has one, always is. false if it is not a child of this composite */
     public boolean isShown(Component<?> child) {
+        if (child != null && child == border) {
+            return true;
+        }
         for (ComponentWithOffset c : getChildrenComponentsWithOffset()) {
             if (c.component == child) {
                 return c.visible;
@@ -1647,13 +1650,42 @@ public class Composite extends AbstractComponent<Composite>
         }
     }
 
+    /**
+     * Everything this panel is the parent of: its border first, if it has one (it draws the border, and the components
+     * on its lines - a title-line control, a scroll bar on the right line), then the children add(..)ed, in order. A
+     * walk down the tree - focus, disabling, a theme change, a search - so reaches what is on the border as it reaches
+     * the rest, with no special case. For only what was add(..)ed: getAddedChildren().
+     * <pre>
+     *     panel.setBorder(true).setTitleRight(closeButton);
+     *     panel.add(list);
+     *     panel.getChildren()        // [SimpleBorder (holding closeButton), list]
+     *     panel.getAddedChildren()   // [list]
+     * </pre>
+     */
     @Override
     public Collection<? extends Component<?>> getChildren() {
+        List<Component<?>> all = new ArrayList<Component<?>>();
+        if (border != null) {
+            all.add(border);
+        }
+        all.addAll(getAddedChildren());
+        return all;
+    }
+
+    /**
+     * The children add(..)ed (or insert(..)ed), in order: what add(..) puts in and remove(..) takes out. A caller that
+     * counts, indexes, lays out or removes "what I put in" wants these.
+     * <pre>
+     *     layout.insert(layout.getAddedChildren().size() - 1, Position.ZERO, errorLine);   // just above the last one
+     * </pre>
+     */
+    public List<Component<?>> getAddedChildren() {
         return getChildrenComponentsWithOffset().stream().map(cO -> cO.component).collect(Collectors.toList());
     }
 
+    /** the same as getAddedChildren() */
     public List<? extends Component<?>> getChildrenList() {
-        return (List<? extends Component<?>>) getChildren();
+        return getAddedChildren();
     }
     
     @FunctionalInterface

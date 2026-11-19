@@ -190,7 +190,7 @@ public class EmbeddedAppTest extends TestCase {
             assertSame(failure, e);
         }
         assertTrue(hostBus.handlers.isEmpty());
-        assertTrue(slot.getChildren().isEmpty());
+        assertTrue(slot.getAddedChildren().isEmpty());
         assertNotNull("not embedding any more", new TUIApp().terminal());
     }
 
@@ -202,7 +202,7 @@ public class EmbeddedAppTest extends TestCase {
             new TUIApp();
         });
         assertTrue(hostBus.handlers.isEmpty());
-        assertTrue(slot.getChildren().isEmpty());
+        assertTrue(slot.getAddedChildren().isEmpty());
     }
 
     public void testTheTerminalIsTheHosts() {

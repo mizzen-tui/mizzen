@@ -68,7 +68,7 @@ public class Table01Test {
             VerticalPanel mainViewPanel =  new VerticalPanel();
 
             Runnable removeComponents = () -> {
-                for (Component<?> child : mainViewPanel.getChildren()) {
+                for (Component<?> child : mainViewPanel.getAddedChildren()) {
                     mainViewPanel.remove(child);
                 }
             };

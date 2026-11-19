@@ -194,9 +194,18 @@ There is no focus list to keep in step any more. A focus manager works out its c
 component whenever it needs them: the nearest visible focusable components below it, with popups
 (a dropdown's open list, a menu) counted under the component that owns them
 (`FocusManager.UTIL.derivedChildFocusables`, `parentOf`; see §4.3 C). Adding, removing or hiding a
-component later needs no call to anything. A panel's border is not one of its children, but the components
-on its top line (`setTitleRight`, `setTitleMiddle`: a control) are taken in first, as drawn above the children;
-one not drawn at the current width is left out (Nov 2026).
+component later needs no call to anything. A panel's border is one of its children, the first
+(`Composite.getChildren()`, Nov 2026), so the components on its lines (`setTitleRight`, `setTitleMiddle`: a control;
+a scroll bar on the right line) are found as any others are, the top line's first, as drawn above the children; one
+not drawn at the current width is left out (`SimpleBorder.getChildren()`).
+
+**`getChildren()` is everything a component is the parent of** - whatever it draws and set itself as parent of, as
+`BorderedComponent` and `WindowFrame` already did. A walk down the tree (focus, `setEnabled`, `Theme.forget`/`repaint`,
+`FindPathToTarget`, the desktop's Components tab) needs no knowledge of how a component is built. Code that means
+"what I `add(..)`ed" - counting, indexing, laying out, removing - uses `Composite.getAddedChildren()`
+(`getChildrenList()` is the same). Before, Composite left its border out, and FocusManager reached into it for the
+top line only: the right line's scroll bar could take no click, disabling a panel left its top-line controls enabled,
+and a theme change didn't reach them.
 
 How a component gets focus - three cases, nothing else to choose from:
 

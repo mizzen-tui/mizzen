@@ -264,7 +264,7 @@ public class Dialog {
         errorRaised = true;
         if (errorLine == null) {
             errorLine = new TextComponent(text).setThemeColor(Theme::errorColor);
-            layout.insert(layout.getChildren().size() - 1, Position.ZERO, errorLine);   // just above the buttons
+            layout.insert(layout.getAddedChildren().size() - 1, Position.ZERO, errorLine);   // just above the buttons
         } else {
             errorLine.setTextAndResize(text);
         }

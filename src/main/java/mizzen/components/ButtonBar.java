@@ -104,7 +104,7 @@ public class ButtonBar extends ComponentWithFocus<HorizontalPanel, ButtonBar> {
         
         if (getContainer() != null) {
             getContainer().setColor(drawingcolor);
-            for (Component<?> child : getContainer().getChildren()) {
+            for (Component<?> child : getContainer().getAddedChildren()) {
                 if (child instanceof CharComponent) { // assume divider
                     child.setColor(drawingcolor);
                 } else {
@@ -270,7 +270,7 @@ public class ButtonBar extends ComponentWithFocus<HorizontalPanel, ButtonBar> {
     }
 
     private void removeAllFromPanel() {
-        for (Component<?> child : new ArrayList<Component<?>>(getContainer().getChildren())) {
+        for (Component<?> child : new ArrayList<Component<?>>(getContainer().getAddedChildren())) {
             getContainer().remove(child);
         }
     }

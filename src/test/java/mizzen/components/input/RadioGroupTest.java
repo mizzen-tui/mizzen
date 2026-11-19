@@ -112,7 +112,7 @@ public class RadioGroupTest extends TestCase {
 
     /** a click on an option chooses it */
     public void testClickChooses() {
-        Component<?> large = new ArrayList<Component<?>>(size.getWrappedComponent().getChildren()).get(2);
+        Component<?> large = new ArrayList<Component<?>>(size.getWrappedComponent().getAddedChildren()).get(2);
 
         ((Clickable) large).onClick(bus);
         bus.drain();
@@ -194,7 +194,7 @@ public class RadioGroupTest extends TestCase {
 
     private static String texts(RadioGroup<?> group) {
         List<String> texts = new ArrayList<String>();
-        for (Component<?> child : group.getWrappedComponent().getChildren()) {
+        for (Component<?> child : group.getWrappedComponent().getAddedChildren()) {
             texts.add(((TextComponent) child).getText().trim());
         }
         return texts.toString();

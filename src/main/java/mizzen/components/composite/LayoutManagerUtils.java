@@ -15,18 +15,18 @@ import mizzen.geom.position.Position;
 public class LayoutManagerUtils {
 
     public static void distributeComponentsEvenly(Composite parent) {
-        List<Component<?>> components = new ArrayList<Component<?>>(parent.getChildrenList());
+        List<Component<?>> components = new ArrayList<Component<?>>(parent.getAddedChildren());
         distributeComponentsEvenly(parent, components);
     }
 
     public static void distributeComponentsEvenly(Composite parent, Predicate<Component<?>> childFilter) {
-        List<Component<?>> components = new ArrayList<Component<?>>(parent.getChildrenList()
+        List<Component<?>> components = new ArrayList<Component<?>>(parent.getAddedChildren()
                                                                .stream().filter(childFilter).collect(Collectors.toList()));
         distributeComponentsEvenly(parent, components);
     }
 
     public static void distributeComponentsEvenly(Composite parent, Predicate<Component<?>> childFilter, Position offset, Dimension boundary) {
-        List<Component<?>> components = new ArrayList<Component<?>>(parent.getChildrenList()
+        List<Component<?>> components = new ArrayList<Component<?>>(parent.getAddedChildren()
                                                                .stream().filter(childFilter).collect(Collectors.toList()));
         distributeComponentsEvenly(parent, components, offset, boundary);
     }
@@ -70,12 +70,12 @@ public class LayoutManagerUtils {
     }
 
     public static void distributeComponentsStaggered(Composite parent) {
-        List<Component<?>> components = new ArrayList<Component<?>>(parent.getChildrenList());
+        List<Component<?>> components = new ArrayList<Component<?>>(parent.getAddedChildren());
         distributeComponentsStaggered(parent, components);
     }
 
     public static void distributeComponentsStaggered(Composite parent, Predicate<Component<?>> childFilter) {
-        List<Component<?>> components = new ArrayList<Component<?>>(parent.getChildrenList()
+        List<Component<?>> components = new ArrayList<Component<?>>(parent.getAddedChildren()
                                                                .stream().filter(childFilter).collect(Collectors.toList()));
         distributeComponentsStaggered(parent, components);
     }

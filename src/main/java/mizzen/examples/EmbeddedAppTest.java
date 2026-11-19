@@ -448,7 +448,7 @@ public class EmbeddedAppTest {
                 collectOpen(root, open);
             }
             // another example in the slot: its components are all new, none was open - so open them all, as the first time
-            List<Component<?>> example = new ArrayList<Component<?>>(slot.getChildren());
+            List<Component<?>> example = new ArrayList<Component<?>>(slot.getAddedChildren());
             boolean newExample = !example.equals(exampleShown);
             exampleShown = example;
             root = treeOf(slot);

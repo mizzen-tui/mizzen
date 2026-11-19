@@ -156,7 +156,7 @@ public class FrameSet extends BoundedComponent<FrameSet> implements HasTitleAndB
         int row = offset.getRow();
         int col = offset.getCol();
 
-        Optional<Rectangle> found = container.getChildren().stream()
+        Optional<Rectangle> found = container.getAddedChildren().stream()
                                                            .filter((c)-> container.isChildVisible(c) )
                                                            .map((c)-> childComponentAsRectangle(c))
                                                            .filter((c)-> c.containsRow( row ) && c.getCol()>col)
@@ -170,7 +170,7 @@ public class FrameSet extends BoundedComponent<FrameSet> implements HasTitleAndB
         int row = offset.getRow();
         int col = offset.getCol();
 
-        Optional<Rectangle> found = container.getChildren().stream()
+        Optional<Rectangle> found = container.getAddedChildren().stream()
                                                            .filter((c)-> container.isChildVisible(c) )
                                                            .map((c)-> childComponentAsRectangle(c))
                                                            .filter((c)-> c.containsCol( col ) && c.getRow()>row)
