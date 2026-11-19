@@ -504,12 +504,13 @@ public class ScrollableComponent  extends ComponentWithFocus<Composite, Scrollab
 
         this.borderedComponent.setFooter(footerControls);
 
-        // the same actions' keys, while focus is in (or on) the pane and nothing inside used them
+        // the same actions' keys, while focus is in (or on) the pane and nothing inside used them. They are the pane's
+        // own keys, not the buttons': with the footer removed (removeFooter) they still scroll
         KeyStroke[] keys = new KeyStroke[SCROLL_ACTIONS.length];
         for (int i = 0; i < keys.length; i++) {
             keys[i] = SCROLL_ACTIONS[i].key;
         }
-        ownHandlers.appendEventHandler(new KeyInputEventHandler(keys, (te) -> footerShown, (te) -> {
+        ownHandlers.appendEventHandler(new KeyInputEventHandler(keys, (te) -> true, (te) -> {
             for (ScrollAction action : SCROLL_ACTIONS) {
                 if (((KeyEvent) te).isKeyStroke(action.key)) {
                     emitViewOffsetChangedOnOperation(te, () -> action.scroll.accept(this));
