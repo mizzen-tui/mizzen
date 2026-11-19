@@ -176,34 +176,48 @@ public class CollapsiblePanel extends AbstractComponentWrappper<VerticalPanel>  
     @Override
     public void resize(Dimension d) {
         if (resizing) { // super(ancestor) can indirectly call child again - we stop that
+            // ... except a release (null), which comes back here when the parent hears of this resize: a panel that
+            // squeezed it (squeezeToFit) lets it go as it closes. Dropped, it would stay sized from outside and open
+            // next time at the squeezed size; so it is done as soon as this resize ends
+            releaseOwed |= d == null;
             return;
         }
         resizing = true;
         try {
-            if (d == null) {
-                sizeGiven = null;
-                if (panelToHide instanceof Composite
-                        || (panelToHide instanceof AbstractComponentWrappper
-                                && ((AbstractComponentWrappper<?>) panelToHide).getWrappedComponent() instanceof Composite)) {
-                    ((CanResize) panelToHide).resize(null);
-                }
-                fitTitle(panelToHide.getWidth());
-                super.resize(null);
-                return;
-            }
-            sizeGiven = d;
-            boolean open = isOpen();
-            int height = heightFor(open, d.getHeight());
-            int innerWidth = Math.max(0, d.getWidth() - 2);
-            fitTitle(innerWidth);
-            if (this.panelToHide instanceof CanResize) {
-                int contentHeight = open ? height - (titleBanner.getHeight() + 2) : panelToHide.getHeight();
-                ((CanResize) this.panelToHide).resize(new Dimension.Simple(contentHeight, innerWidth));
-            }
-            super.resize(new Dimension.Simple(height, d.getWidth()));
+            resizeNow(d);
         } finally {
             resizing = false;
         }
+        if (releaseOwed) {
+            releaseOwed = false;
+            resize(null);
+        }
+    }
+
+    private boolean releaseOwed = false;     // resize(null) asked for while resizing: done when that resize ends
+
+    private void resizeNow(Dimension d) {
+        if (d == null) {
+            sizeGiven = null;
+            if (panelToHide instanceof Composite
+                    || (panelToHide instanceof AbstractComponentWrappper
+                            && ((AbstractComponentWrappper<?>) panelToHide).getWrappedComponent() instanceof Composite)) {
+                ((CanResize) panelToHide).resize(null);
+            }
+            fitTitle(panelToHide.getWidth());
+            super.resize(null);
+            return;
+        }
+        sizeGiven = d;
+        boolean open = isOpen();
+        int height = heightFor(open, d.getHeight());
+        int innerWidth = Math.max(0, d.getWidth() - 2);
+        fitTitle(innerWidth);
+        if (this.panelToHide instanceof CanResize) {
+            int contentHeight = open ? height - (titleBanner.getHeight() + 2) : panelToHide.getHeight();
+            ((CanResize) this.panelToHide).resize(new Dimension.Simple(contentHeight, innerWidth));
+        }
+        super.resize(new Dimension.Simple(height, d.getWidth()));
     }
 
 }

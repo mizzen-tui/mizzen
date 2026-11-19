@@ -109,7 +109,7 @@ public class ResizeRulesTest extends TestCase {
         }
 
         Screen(int foldRows, boolean squeezeToFit) {
-            fold = new mizzen.components.CollapsiblePanel("Output", box(foldRows, 38));
+            fold = new mizzen.components.CollapsiblePanel("Output", new VerticalPanel().add(box(foldRows, 38)));   // a panel: released with resize(null)
             stack.add(box(1, 40));
             stack.add(box(5, 40));
             stack.add(fold);
@@ -216,6 +216,17 @@ public class ResizeRulesTest extends TestCase {
         screen.fold.setOpen(true);
         assertEquals("squeezed again", 13, screen.fold.getHeight());
         assertEquals(19, screen.statusRow());
+    }
+
+    /** a sibling released as it closes opens at its own size next time: the screen grew meanwhile, so it all fits */
+    public void testAReleasedSiblingOpensAtItsOwnSize() {
+        Screen screen = new Screen(15, true);
+        screen.fold.setOpen(true);
+        screen.fold.setOpen(false);
+        screen.stack.resize(new Dimension.Simple(30, 40));
+        screen.fold.setOpen(true);
+        assertEquals("its own 18 rows, not the 13 it was squeezed to", 18, screen.fold.getHeight());
+        assertEquals("30 - 1 - 5 - 18 - 1", 5, screen.log.getHeight());
     }
 
     /** a sibling that grows within the room the fill has is not squeezed: the fill gives the rows, as without it */
