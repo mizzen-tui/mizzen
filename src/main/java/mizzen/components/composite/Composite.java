@@ -939,6 +939,7 @@ public class Composite extends AbstractComponent<Composite>
     }
 
     /** is child shown (not hidden with hide())? The border, if this has one, always is. false if it is not a child of this composite */
+    @Override
     public boolean isShown(Component<?> child) {
         if (child != null && child == border) {
             return true;

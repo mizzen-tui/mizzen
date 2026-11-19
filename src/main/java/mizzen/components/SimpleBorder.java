@@ -429,8 +429,11 @@ public class SimpleBorder extends BoundedComponent<SimpleBorder>
     }
 
     /**
-     * Takes over another border's top line: its parts (the same components) and the title's colour - for a border made
-     * again as its owner's size changes (Composite).
+     * Takes over otherBorder's top line - its components (the same ones, not copies) and the title's colour - and the
+     * component on its right line: for a border made again as its owner's size changes (Composite.rebuildBorder).
+     * <p/>
+     * The components move: this border becomes their parent, and otherBorder no longer has them (its top line and right
+     * line are left empty). otherBorder is meant to be dropped afterwards; it still draws its lines, but holds nothing.
      */
     public SimpleBorder takeTitleLineFrom(SimpleBorder otherBorder) {
         this.titleColor = otherBorder.titleColor;
@@ -451,7 +454,9 @@ public class SimpleBorder extends BoundedComponent<SimpleBorder>
                 to.component.setParentContainer(null);         // it leaves the old border: one parent at a time
                 to.component.setParentContainer(this);
             }
+            otherBorder.clear(from);                           // otherBorder lets go of it (its parent stays this border)
         }
+        otherBorder.markAsDirty();
         markAsDirty();
         return this;
     }
@@ -626,17 +631,24 @@ public class SimpleBorder extends BoundedComponent<SimpleBorder>
 
     @Override
     /**
-     * The line, the top line's parts drawn at this size (left to right) and the footer. A part not drawn is left out:
-     * it is no TAB stop (the focus tree is worked out from the children).
+     * Everything this border is the parent of: the line, the top line's components (left to right), the footer and the
+     * right line's component - drawn or not. One with no room at this width is still a child (disabling the panel or a
+     * theme change reaches it); isShown says it is not drawn, so the focus tree leaves it out.
+     * <p/>
+     * A border with nothing on it - the usual case - answers with no list made.
      */
     public Collection<? extends Component<?>> getChildren() {
-        List<Component<?>> parts = getTitleLineParts();
-        if (parts.isEmpty() && footerComponent == null && rightLineComponent == null) {
+        if (left.component == null && middle.component == null && right.component == null
+                && footerComponent == null && rightLineComponent == null) {
            return Collections.singleton(this.border);
         }
-        List<Component<?>> children = new ArrayList<Component<?>>(6);
+        List<Component<?>> children = new ArrayList<Component<?>>(6);    // at most: the line, 3 on the top line, the footer, the right line's
         children.add(this.border);
-        children.addAll(parts);
+        for (TitlePart part : titleParts) {
+            if (part.component != null) {
+                children.add(part.component);
+            }
+        }
         if (footerComponent != null) {
             children.add(this.footerComponent);
         }
@@ -644,6 +656,33 @@ public class SimpleBorder extends BoundedComponent<SimpleBorder>
             children.add(this.rightLineComponent);
         }
         return children;
+    }
+
+    /**
+     * Is child drawn at the current border size? 
+     * 
+     * <p/>
+     * 
+     * A top-line component - one placed on the top line with setTitle(Component), setTitleMiddle or setTitleRight, a
+     * button beside the title say - is drawn only when the line has room for it at this width (layOutTitleLine decides;
+     * getTitleLineParts lists the ones that fit). The right line's component (a scroll bar) is drawn while the view
+     * beside it is shown. The line itself and the footer are always drawn.
+     * <pre>
+     *     ┌ Report ──────── [Close] ┐     30 wide: [Close] is shown
+     *     ┌ Report ┐                      10 wide: no room - not shown, and so no TAB stop; still a child
+     * </pre>
+     */
+    @Override
+    public boolean isShown(Component<?> child) {
+        if (child != null && child == rightLineComponent) {
+            return this.getHeight() >= 3 && rightLineRow.getAsInt() >= 1;
+        }
+        for (TitlePart part : titleParts) {
+            if (part.component != null && part.component == child) {
+                return getTitleLineParts().contains(child);
+            }
+        }
+        return true;
     }
 
     /**

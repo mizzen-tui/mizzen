@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 
 import mizzen.components.Component;
 import mizzen.components.HasName;
+import mizzen.components.ParentContainer;
 import mizzen.events.ConditionalEventHandler;
 import mizzen.events.EventBus;
 import mizzen.events.TerminalEvent;
@@ -555,10 +556,9 @@ public interface FocusManager extends Focusable {
                 if (child instanceof Component && ((Component<?>) child).getPopupOwner() != null) {
                     continue;    // a popup: it belongs to its owner (see addOwnedPopups)
                 }
-                if (component instanceof mizzen.components.composite.Composite
-                        && child instanceof Component
-                        && !((mizzen.components.composite.Composite) component).isShown((Component<?>) child)) {
-                    continue;
+                if (component instanceof ParentContainer && child instanceof Component
+                        && !((ParentContainer) component).isShown((Component<?>) child)) {
+                    continue;    // not shown: hidden with hide(), or a top-line component with no room
                 }
                 addFocusableOrInside(found, child, self);
             }
@@ -585,8 +585,7 @@ public interface FocusManager extends Focusable {
                     continue;
                 }
                 Component<?> popup = (Component<?>) child;
-                if (top instanceof mizzen.components.composite.Composite
-                        && !((mizzen.components.composite.Composite) top).isShown(popup)) {
+                if (top instanceof ParentContainer && !((ParentContainer) top).isShown(popup)) {
                     continue;
                 }
                 Focusable popupNode = ToFocusable.UTIL.isFocusable(popup) ? ToFocusable.UTIL.toFocusable(popup) : null;

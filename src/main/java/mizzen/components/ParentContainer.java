@@ -11,6 +11,19 @@ public interface ParentContainer extends  HasChildren<Component<?>>, DirtyFlag, 
 
     void childResized(Component<?> child);
 
+    /**
+     * Is child shown - can it be seen, and so take focus? Asked by a walk down the tree that only wants what is shown:
+     * the focus tree ({@link mizzen.events.focus.FocusManager.UTIL#derivedChildFocusables}, which TAB steps through); a
+     * walk that wants everything (setEnabled, Theme.forget) doesn't ask. Default: yes.
+     * <pre>
+     *     Composite      no, if hidden with hide(); its border always is
+     *     SimpleBorder   no, for a top-line component with no room at the current width
+     * </pre>
+     */
+    default boolean isShown(Component<?> child) {
+        return true;
+    }
+
     default boolean canMoveChild(Component<?> child) {
         return false;
     }

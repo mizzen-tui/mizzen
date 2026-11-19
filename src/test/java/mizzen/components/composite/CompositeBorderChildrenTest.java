@@ -63,4 +63,43 @@ public class CompositeBorderChildrenTest extends TestCase {
         Theme.forget(panel);
         assertEquals("told to forget its theme, as the panel's other components are", 1, onTheLine.forgot);
     }
+
+    /** a top-line control with no room is still a child - disabling reaches it - but no TAB stop, as before */
+    public void testAControlWithNoRoomIsDisabledWithItsPanelButIsNoTabStop() {
+        VerticalPanel panel = new VerticalPanel();
+        panel.setBorder(true);
+        panel.add(new TextComponent("ab"));          // 4 wide with the border: no room for the button
+        Button onTheLine = new Button("[Close]");
+        panel.setTitleRight(onTheLine);
+        assertTrue("a child", panel.getChildren().stream().anyMatch(c -> c instanceof SimpleBorder
+                && ((SimpleBorder) c).getChildren().contains(onTheLine)));
+        SimpleBorder border = (SimpleBorder) panel.getChildren().iterator().next();
+        assertFalse("not shown: no room", border.isShown(onTheLine));
+        mizzen.components.CompositeWithFocusManager root = new mizzen.components.CompositeWithFocusManager();
+        root.add(0, 0, panel);
+        assertFalse("no TAB stop", root.getFocusManager().getChildFocusables().stream()
+                .anyMatch(f -> f.getFocusComponent() == onTheLine));
+        panel.setEnabled(false, new EventBus.STUBBED());
+        assertFalse("disabled with its panel all the same", onTheLine.isEnabled());
+        panel.setEnabled(true, new EventBus.STUBBED());
+        panel.resize(new mizzen.geom.Dimension.Simple(5, 30));
+        assertTrue("with room: a TAB stop again", root.getFocusManager().getChildFocusables().stream()
+                .anyMatch(f -> f.getFocusComponent() == onTheLine));
+    }
+
+    /** a border made again (the panel resized) takes the top line's components; the old one lets go of them */
+    public void testABorderMadeAgainTakesTheTopLineAndTheOldOneLetsGo() {
+        VerticalPanel panel = new VerticalPanel();
+        panel.setBorder(true);
+        panel.add(new TextComponent("a wide enough line"));
+        Button onTheLine = new Button("[x]");
+        panel.setTitleRight(onTheLine);
+        SimpleBorder before = (SimpleBorder) panel.getChildren().iterator().next();
+        panel.resize(new mizzen.geom.Dimension.Simple(6, 30));
+        SimpleBorder after = (SimpleBorder) panel.getChildren().iterator().next();
+        assertNotSame("a new border", before, after);
+        assertSame("its parent: the new border", after, onTheLine.getParentContainer());
+        assertTrue(after.getChildren().contains(onTheLine));
+        assertFalse("the old one lets go", before.getChildren().contains(onTheLine));
+    }
 }

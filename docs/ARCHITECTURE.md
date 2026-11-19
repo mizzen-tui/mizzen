@@ -196,8 +196,10 @@ component whenever it needs them: the nearest visible focusable components below
 (`FocusManager.UTIL.derivedChildFocusables`, `parentOf`; see §4.3 C). Adding, removing or hiding a
 component later needs no call to anything. A panel's border is one of its children, the first
 (`Composite.getChildren()`, Nov 2026), so the components on its lines (`setTitleRight`, `setTitleMiddle`: a control;
-a scroll bar on the right line) are found as any others are, the top line's first, as drawn above the children; one
-not drawn at the current width is left out (`SimpleBorder.getChildren()`).
+a scroll bar on the right line) are found as any others are, the top line's first, as drawn above the children. A
+top-line component with no room at the current width is still a child, but the focus tree leaves it out: the walk asks
+each parent `isShown(child)` (`ParentContainer`, default yes; Composite: not hidden with `hide()`; SimpleBorder: laid
+out to be drawn), so disabling or a theme change still reaches it.
 
 **`getChildren()` is everything a component is the parent of** - whatever it draws and set itself as parent of, as
 `BorderedComponent` and `WindowFrame` already did. A walk down the tree (focus, `setEnabled`, `Theme.forget`/`repaint`,
@@ -658,6 +660,7 @@ that a plain container can declare. Do this class by class, not in the engine co
 | `examples/ExecTest.java` | **open, old:** terminal control codes in a process's output are shown raw. |
 | `examples/FrameSetTest.java` | **open, old:** drag-resizing the frames doesn't work properly. |
 | sprites (plot) | **open, old:** a NullPointerException seen with sprites (details not recorded - reproduce first). |
+| `FocusManager.UTIL.addFocusableChildren` (the older walk) | **open (Nov 2026):** behind `getFocusablesFromComponent`, `focusablesFromComponent` and `buildFocusManagerFromComponent`. Unlike the focus tree's walk (`derivedChildFocusables`), it never asks `ParentContainer.isShown`, so "the first focusable inside" (TabPanel, `CompositeWithFocusManager.getFocusableForChild`) can be a hidden child or a top-line control with no room. Not seen to matter yet; fold it into the derived walk when next touched. |
 | focus cue on borders | **open:** a bordered container doesn't show that focus is inside it (no border focus cue). |
 | examples (demo infrastructure) | **open:** `Demo` / `SimpleDemo`, `LineChartDemo`, `BarChartRandomDataDemo` are to be replaced in the example clean-up. |
 | focus tree "where focus was" | **idea:** cycles in the focus / component tree should fail fast with a readable component tree, not loop or be guarded silently. |
