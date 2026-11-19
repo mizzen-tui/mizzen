@@ -381,45 +381,71 @@ public class Composite extends AbstractComponent<Composite>
 
     /**
      * This panel's side of a fill rule's squeezeToFit (ExpandOnResize.squeezeToFit): it finds the sibling that grew,
-     * squeezes it and releases it. The rule runs with the panel's size only, so the sibling that grew is the one
-     * taller than the rule saw last time.
+     * squeezes it, and gives it its rows back as they free up. The rule runs with the panel's size only, so the sibling
+     * that grew is the one taller than the rule saw last time.
      * <pre>
-     *     last time: title 1, steps 5, fold 3, log 10, status 1     now: fold 17     -> the fold grew
+     *     last time: title 1, steps 5, fold 3, log 10, status 1     now: fold 18     -> the fold grew
      * </pre>
-     * Only a panel, or a component that wraps one, is squeezed: it is released with resize(null), "your own size",
-     * which they take. Any other sibling that grows is clipped, as without squeezeToFit.
+     * It remembers the size the squeezed sibling wanted, rather than letting it go to measure it again: a sibling that
+     * reports its own new size (a fold opening or closing, a program resizing it) has the rules run inside its resize,
+     * and can't be resized back and forth in the middle of it.
+     * <pre>
+     *     squeezed to 13, wanted 18      still 13, rows free up        → back up to 18: then released (resize(null))
+     *                                    at another size than 13       → it changed by itself: no longer squeezed
+     * </pre>
+     * Only a panel, or a component that wraps one, is squeezed: released with resize(null), "your own size", which they
+     * take. Any other sibling that grows is clipped, as without squeezeToFit.
      */
     private class ChildSqueezer implements ExpandOnResize.Squeezer {
         private final ComponentWithOffset fill;
         private final Map<Component<?>, Integer> heightsSeen = new IdentityHashMap<>();
-        private Component<?> squeezed;      // squeezed now
-        private Component<?> released;      // released by the last release(): squeezed again first if still over
+        private Component<?> squeezed;      // squeezed now; null: none
+        private int givenHeight;            // the height it was squeezed to
+        private int wantedHeight;           // the height it had before: what it gets back as rows free up
 
         ChildSqueezer(ComponentWithOffset fill) {
             this.fill = fill;
         }
 
         @Override
-        public void release() {
-            released = squeezed;
-            squeezed = null;
-            if (released != null) {
-                ((CanResize) released).resize(null);
+        public boolean share(int over, int spare) {
+            boolean resized = false;
+            if (squeezed != null && ( ! isVisibleChild(squeezed) || squeezed.getHeight() != givenHeight)) {
+                squeezed = null;           // gone, or changed by itself (opened, closed, sized by the program): let be
             }
-        }
-
-        @Override
-        public void squeezeIfOver(int excess) {
-            Component<?> grown = released != null && isVisibleChild(released) ? released : grownSinceLastTime();
-            released = null;
-            if (excess > 0 && grown != null) {
-                ((CanResize) grown).resize(new Dimension.Simple(Math.max(0, grown.getHeight() - excess), grown.getWidth()));
-                squeezed = grown;
+            if (squeezed != null && over > 0) {
+                squeeze(squeezed, givenHeight - over);
+                resized = true;
+            } else if (squeezed != null && spare > 0) {
+                int back = Math.min(wantedHeight, givenHeight + spare);
+                if (back >= wantedHeight) {
+                    Component<?> c = squeezed;
+                    squeezed = null;
+                    ((CanResize) c).resize(null);                     // all it wanted: its own size again
+                } else {
+                    squeeze(squeezed, back);
+                }
+                resized = true;
+            } else if (squeezed == null && over > 0) {
+                Component<?> grown = grownSinceLastTime();
+                if (grown != null) {
+                    wantedHeight = grown.getHeight();
+                    squeeze(grown, wantedHeight - over);
+                    resized = true;
+                }
             }
             heightsSeen.clear();
             for (ComponentWithOffset c : getVisibleChildrenComponentsWithOffset()) {
                 heightsSeen.put(c.component, c.component.getHeight());
             }
+            return resized;
+        }
+
+        // child to height rows (never under 0); a child resizing itself just now takes it when that ends
+        private void squeeze(Component<?> child, int height) {
+            squeezed = child;
+            givenHeight = Math.max(0, height);
+            ((CanResize) child).resize(new Dimension.Simple(givenHeight, child.getWidth()));
         }
 
         // the visible sibling, not the fill, that grew the most since last time and can be squeezed; null: none

@@ -151,4 +151,21 @@ public class ScrollBarClickTest extends TestCase {
         assertTrue("scrolled: top row " + view.getTopRow(), view.getTopRow() > 0);
         assertTrue("the view kept focus", mizzen.events.focus.ToFocusable.UTIL.toFocusable(view).hasFocus());
     }
+
+    /** PgDn in a fold's ScrollView: focused, with more lines than rows (the sidecar saw DOWN work but not PgDn) */
+    public void testPageDownInAFoldsScrollView() throws Exception {
+        ScrollView view = new ScrollView(lines(30));
+        mizzen.components.CollapsiblePanel fold = new mizzen.components.CollapsiblePanel("Output", view);
+        root.add(0, 0, fold);
+        fold.setOpen(true);
+        fold.resize(new Dimension.Simple(10, 34));
+        start();
+        bus.deliver(new mizzen.events.focus.RequestFocusEvent(mizzen.events.focus.ToFocusable.UTIL.toFocusable(view)));
+        int top = view.getTopRow();
+        bus.deliver(new mizzen.events.keyboard.KeyEvent("test", mizzen.events.keyboard.Keys.PGDN_KEYSTROKE));
+        bus.drain();
+        mizzen.events.focus.Focusable f = mizzen.events.focus.FocusManager.UTIL.findCurrentFocus(root.getFocusManager());
+        assertTrue("PgDn scrolled: " + (view.getTopRow() - top) + " rows; view " + view.getHeight() + " rows; focus "
+                + (f == null ? "-" : mizzen.components.HasName.UTIL.getName(f.getFocusComponent())), view.getTopRow() - top > 1);
+    }
 }

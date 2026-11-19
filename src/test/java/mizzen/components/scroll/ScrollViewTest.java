@@ -126,4 +126,80 @@ public class ScrollViewTest extends TestCase {
         assertTrue(view.canScroll());
         assertFalse(view.vScrollBar.getParentContainer() instanceof SimpleBorder);
     }
+
+    /**
+     * As mizzen-sidecar builds a fold: made empty, fitted while empty (its inner stack given 1 row, the fold its closed
+     * 3), filled, fitted again closed, then opened and closed by clicks on (+) / (-) - on a 24-row screen whose log
+     * fills and squeezes (squeezeToFit).
+     */
+    public void testAFoldFittedWhileEmptyThenFilledOpensToItsContent() {
+        VerticalPanel screen = new VerticalPanel();
+        VerticalPanel content = new VerticalPanel();
+        ScrollView view = new ScrollView(content);
+        CollapsiblePanel fold = new CollapsiblePanel("Output", view);
+        BoundedComponent.DONOTHING log = new BoundedComponent.DONOTHING(1, 70);
+        screen.add(new BoundedComponent.DONOTHING(1, 70));
+        screen.add(new BoundedComponent.DONOTHING(5, 70));
+        screen.add(fold);
+        screen.add(log);
+        screen.add(new BoundedComponent.DONOTHING(1, 70));
+        screen.onResizeExpandDown(log).squeezeToFit();
+        // the sidecar's first fit, the fold still empty: its stack 1 row (at least 1), the fold closed at 3
+        content.resize(new Dimension.Simple(1, 68));
+        fold.resize(new Dimension.Simple(3, 70));
+        screen.resize(new Dimension.Simple(24, 70));
+        // filled, and fitted again (closed): its stack its natural 18 rows, the fold 3
+        content.setBounds(null);
+        for (int i = 1; i <= 18; i++) {
+            content.addText(String.format("%-60s", "copying file " + i));
+        }
+        content.resize(new Dimension.Simple(18, 68));
+        fold.resize(new Dimension.Simple(3, 70));
+
+        fold.setOpen(true);                                           // a click on (+)
+        assertEquals("the fold: 24 - 1 - 5 - 1 (squeezed), not 3 + 1", 17, fold.getHeight());
+        assertEquals(0, log.getHeight());
+        fold.setOpen(false);                                          // a click on (-)
+        assertEquals("closed", 3, fold.getHeight());
+        assertEquals("the log gets all its rows back", 14, log.getHeight());
+    }
+
+    /**
+     * As the sidecar opens a fold from bash: setOpen, then it fits every part again; then a click on (-) closes it. Its
+     * first fit sizes the screen to exactly what its parts add up to (24 rows): the screen must still be fixed at that
+     * size (Composite.resize), or it grows when the fold opens instead of sharing its rows out.
+     */
+    public void testAFoldOpenedFromTheProgramAndRefittedGivesTheRowsBackWhenClosed() {
+        VerticalPanel screen = new VerticalPanel();
+        VerticalPanel content = new VerticalPanel();
+        for (int i = 1; i <= 18; i++) {
+            content.addText(String.format("%-60s", "copying file " + i));
+        }
+        CollapsiblePanel fold = new CollapsiblePanel("Output", new ScrollView(content));
+        BoundedComponent.DONOTHING log = new BoundedComponent.DONOTHING(1, 70);
+        screen.add(new BoundedComponent.DONOTHING(1, 70));
+        screen.add(new BoundedComponent.DONOTHING(5, 70));
+        screen.add(fold);
+        screen.add(log);
+        screen.add(new BoundedComponent.DONOTHING(1, 70));
+        screen.onResizeExpandDown(log).squeezeToFit();
+        content.resize(new Dimension.Simple(18, 68));
+        fold.resize(new Dimension.Simple(3, 70));
+        log.resize(new Dimension.Simple(14, 70));
+        screen.resize(new Dimension.Simple(24, 70));                  // 1 + 5 + 3 + 14 + 1: its natural size
+
+        fold.setOpen(true);                                           // bash: expand ... true
+        // the sidecar fits every part again: the fold its natural 21, the log at least 1, the screen its 24
+        content.resize(new Dimension.Simple(18, 68));
+        fold.resize(new Dimension.Simple(21, 70));
+        log.resize(new Dimension.Simple(1, 70));
+        screen.resize(new Dimension.Simple(24, 70));
+        assertEquals("the screen kept its size", 24, screen.getHeight());
+        assertEquals("squeezed: the log at 0, the fold the rows left", 17, fold.getHeight());
+        assertEquals(0, log.getHeight());
+
+        fold.setOpen(false);                                          // a click on (-)
+        assertEquals("closed", 3, fold.getHeight());
+        assertEquals("the log gets all its rows back", 14, log.getHeight());
+    }
 }

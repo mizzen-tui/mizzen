@@ -175,33 +175,42 @@ public class CollapsiblePanel extends AbstractComponentWrappper<VerticalPanel>  
      */
     @Override
     public void resize(Dimension d) {
-        if (resizing) { // super(ancestor) can indirectly call child again - we stop that
-            // ... except a release (null), which comes back here when the parent hears of this resize: a panel that
-            // squeezed it (squeezeToFit) lets it go as it closes. Dropped, it would stay sized from outside and open
-            // next time at the squeezed size; so it is done as soon as this resize ends
-            releaseOwed |= d == null;
+        if (resizing) { // super(ancestor) can indirectly call child again - not now, but not lost either:
+            // the parent hears of this resize and may answer with a size of its own - a panel that squeezes it to fit
+            // (squeezeToFit) squeezes it as it opens. Dropped, the fold would stay at a size the parent no longer means
+            // (open, too tall for a fixed screen: the last rows cut off).
+            // So the last size asked for is given as soon as this resize ends
+            resizeOwed = true;
+            owedSize = d;
             return;
         }
-        resizing = true;
-        try {
-            resizeNow(d);
-        } finally {
-            resizing = false;
-        }
-        if (releaseOwed) {
-            releaseOwed = false;
-            resize(null);
+        for (int round = 0; ; round++) {
+            resizing = true;
+            try {
+                resizeNow(d);
+            } finally {
+                resizing = false;
+            }
+            if ( ! resizeOwed) {
+                return;
+            }
+            if (round == 8) {                // a parent answering every size with another: fail, don't hang
+                throw new IllegalStateException(HasName.UTIL.getName(this) + ": resized 8 times in a row by what holds it"
+                        + " (last asked for " + Dimension.UTIL.shortStr(owedSize) + ") - its parent's rules don't settle");
+            }
+            resizeOwed = false;
+            d = owedSize;
+            owedSize = null;
         }
     }
 
-    private boolean releaseOwed = false;     // resize(null) asked for while resizing: done when that resize ends
+    private boolean resizeOwed = false;      // a resize asked for while resizing: done when that resize ends
+    private Dimension owedSize;              // the last one asked for; null: its own size
 
     private void resizeNow(Dimension d) {
         if (d == null) {
             sizeGiven = null;
-            if (panelToHide instanceof Composite
-                    || (panelToHide instanceof AbstractComponentWrappper
-                            && ((AbstractComponentWrappper<?>) panelToHide).getWrappedComponent() instanceof Composite)) {
+            if (contentTakesItsOwnSize()) {
                 ((CanResize) panelToHide).resize(null);
             }
             fitTitle(panelToHide.getWidth());
@@ -213,11 +222,23 @@ public class CollapsiblePanel extends AbstractComponentWrappper<VerticalPanel>  
         int height = heightFor(open, d.getHeight());
         int innerWidth = Math.max(0, d.getWidth() - 2);
         fitTitle(innerWidth);
-        if (this.panelToHide instanceof CanResize) {
-            int contentHeight = open ? height - (titleBanner.getHeight() + 2) : panelToHide.getHeight();
-            ((CanResize) this.panelToHide).resize(new Dimension.Simple(contentHeight, innerWidth));
+        if (open && this.panelToHide instanceof CanResize) {
+            ((CanResize) this.panelToHide).resize(new Dimension.Simple(height - (titleBanner.getHeight() + 2), innerWidth));
+        } else if ( ! open && contentTakesItsOwnSize()) {
+            // closed: the content at its own size, following what it holds - so opening measures its real height. Given
+            // a size here (its height then) it would keep it: filled later, a fold opened at the height it had empty
+            ((CanResize) this.panelToHide).resize(null);
+        } else if (this.panelToHide instanceof CanResize) {
+            ((CanResize) this.panelToHide).resize(new Dimension.Simple(panelToHide.getHeight(), innerWidth));   // as before
         }
         super.resize(new Dimension.Simple(height, d.getWidth()));
+    }
+
+    // can the content go back to its own size (resize(null))? A panel, or a component that wraps one (a ScrollView)
+    private boolean contentTakesItsOwnSize() {
+        return panelToHide instanceof Composite
+                || (panelToHide instanceof AbstractComponentWrappper
+                        && ((AbstractComponentWrappper<?>) panelToHide).getWrappedComponent() instanceof Composite);
     }
 
 }

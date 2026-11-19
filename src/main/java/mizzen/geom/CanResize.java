@@ -246,11 +246,12 @@ public interface CanResize {
          * makes the rule hands one over (Composite.onResizeExpandDown).
          */
         public interface Squeezer {
-            /** the child squeezed last time, if any, goes back to its own size, before the room is shared out again */
-            void release();
-
-            /** the stack is excess rows too tall with the fill at its least: the child that grew gives them up */
-            void squeezeIfOver(int excess);
+            /**
+             * The fill has been sized: over rows too many with the fill at its least (over > 0), or spare rows the fill
+             * could give up and stay at its least. Squeeze the sibling that grew by over, or give a squeezed sibling
+             * back up to spare rows. true: a sibling was resized, so the fill is sized again.
+             */
+            boolean share(int over, int spare);
         }
 
         /** set by the panel that makes the rule: see squeezeToFit() */
@@ -270,7 +271,8 @@ public interface CanResize {
          *     fold.setOpen(false);    // the fold back to its own size, the log the rest
          * </pre>
          * Only rows, so far, and only for a rule made by a panel's onResizeExpandDown (without a percent): others throw.
-         * A sibling is squeezed with resize(..) and released with resize(null): a panel, or a component that wraps one.
+         * A sibling is squeezed with resize(..); given all it wanted back, it is released with resize(null): a panel, or a
+         * component that wraps one, takes that as "your own size again".
          */
         public ExpandOnResize squeezeToFit() {
             if (squeezer == null || ! (this instanceof ExpandDown)) {
@@ -345,19 +347,20 @@ public interface CanResize {
         }
 
         /**
-         * The child takes the rows down to the bottom. With squeezeToFit: the sibling squeezed last time is released
-         * first, so the share is worked out from the siblings' own sizes; then, if the stack is still too tall with
-         * the child at its least, the sibling that grew is squeezed by the rows over.
+         * The child takes the rows down to the bottom. With squeezeToFit, the squeezer then shares the rows out: if the
+         * stack is too tall with the child at its least, the sibling that grew is squeezed by the rows over; if the
+         * child has rows to spare, a squeezed sibling gets them back, up to the size it wanted. The child is sized again
+         * after either.
          */
         @Override
         public void resize(Dimension d) {
+            resizeTarget(new Dimension.Simple(notUnderAtLeast(heightToBottom()), getTargetComponent().getWidth()));
             Squeezer squeezer = activeSqueezer();
             if (squeezer != null) {
-                squeezer.release();
-            }
-            resizeTarget(new Dimension.Simple(notUnderAtLeast(heightToBottom()), getTargetComponent().getWidth()));
-            if (squeezer != null) {
-                squeezer.squeezeIfOver(getTargetComponent().getHeight() - heightToBottom());
+                int fill = getTargetComponent().getHeight();
+                if (squeezer.share(fill - heightToBottom(), fill - notUnderAtLeast(0))) {
+                    resizeTarget(new Dimension.Simple(notUnderAtLeast(heightToBottom()), getTargetComponent().getWidth()));
+                }
             }
         }
 
