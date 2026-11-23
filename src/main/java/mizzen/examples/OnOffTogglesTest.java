@@ -4,7 +4,7 @@ import mizzen.app.TUIApp;
 import mizzen.components.BoundedComponent.DONOTHING;
 import mizzen.components.ButtonBar;
 import mizzen.components.Component;
-import mizzen.components.ComponentInspector;
+import mizzen.components.legacy.ComponentInspectorLegacy;
 import mizzen.components.TextComponent;
 import mizzen.components.composite.Composite;
 import mizzen.components.composite.VerticalPanel;
@@ -122,7 +122,7 @@ public class OnOffTogglesTest {
             vp.setFillOnClear(true);
             vp.setEmptyColor(new Colors.FGBGColors(Colors.IGre, Colors.On_Blu));
 
-            ComponentInspector componentInspector = new ComponentInspector(Colors.BIGre, 
+            ComponentInspectorLegacy componentInspector = new ComponentInspectorLegacy(Colors.BIGre, 
                     new Dimension.Simple((int)(app.getMainApplicationPanel().getHeight()*.55),
                             (int)(app.getMainApplicationPanel().getWidth()*.35)), 
                     buttons, 
@@ -139,7 +139,7 @@ public class OnOffTogglesTest {
 
             tApp.getEventBus().appendEventHandler( new KeyInputEventHandler(Keys.CTRL_T_KEYSTROKE,componentInspector.toggleViewEventHandler()) );
             
-            // every 1/4 second we update ComponentInspector with current component hierarchy and focus data
+            // every 1/4 second we update ComponentInspectorLegacy with current component hierarchy and focus data
             tApp.getEventBus().appendIdleEventHandler(new RepeatingInterval(250, (te)->{
                                                          stats.setTextAndResize( tApp.getScreen().getEmitter().DEBUGCTR() );
                                                          componentInspector.refreshEventHandler().handle(te);

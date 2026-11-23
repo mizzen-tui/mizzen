@@ -7,7 +7,7 @@ import java.util.function.Function;
 
 import mizzen.components.ChildComponentManager;
 import mizzen.components.Component;
-import mizzen.components.ComponentInspector;
+import mizzen.components.legacy.ComponentInspectorLegacy;
 import mizzen.components.CompositeWithFocusManager;
 import mizzen.components.HasName;
 import mizzen.components.WindowFrame;
@@ -455,9 +455,9 @@ final class TerminalApp implements TUIAppInterface {
                 }
                 te.getEventBus().raiseEvent(new RequestUpdateCanvasEvent(owner));
             } else {
-                // First time request, so create a WindowFrame wrapping the ComponentInspector
+                // First time request, so create a WindowFrame wrapping the ComponentInspectorLegacy
                 if (this.inspectorWindowFrame == null) {
-                    this.inspectorWindowFrame = ComponentInspector.resizableInspector(owner);
+                    this.inspectorWindowFrame = ComponentInspectorLegacy.resizableInspector(owner);
                     HasName.UTIL.setDefaultNameFromParentObject(this.inspectorWindowFrame, owner, "ComponentInspector");
                     te.getEventBus().raiseEvent(new RequestUpdateCanvasEvent(owner));
                 }

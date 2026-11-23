@@ -1,10 +1,19 @@
-package mizzen.components;
+package mizzen.components.legacy;
 
 import java.util.Collection;
 import java.util.Collections;
 import java.util.function.Supplier;
 
 import mizzen.app.TUIApp;
+import mizzen.components.AbstractComponent;
+import mizzen.components.AbstractComponentWrappper;
+import mizzen.components.BlockChars;
+import mizzen.components.Component;
+import mizzen.components.GetComponentAtOffset;
+import mizzen.components.HasName;
+import mizzen.components.HasTitleAndBorder;
+import mizzen.components.ParentContainer;
+import mizzen.components.WindowFrame;
 import mizzen.components.input.Button;
 import mizzen.components.input.CheckBoxInput;
 import mizzen.components.input.HasValue;
@@ -33,7 +42,11 @@ import mizzen.geom.position.Position;
 import mizzen.textsegments.IScreenLineSegmentsBuffer;
 import mizzen.util.StringUtils;
 
-public class ComponentInspector extends AbstractComponent<ComponentInspector>
+/**
+ * The first component inspector: a tree of the app's components, or of its focus tree (CTRL-T), opened in a window
+ * by TUIApp.enableComponentInspector. Kept until the new ComponentInspector replaces it.
+ */
+public class ComponentInspectorLegacy extends AbstractComponent<ComponentInspectorLegacy>
         implements CanResize, ParentContainer, GetComponentAtOffset {
 
     static enum VIEW_TYPE {
@@ -48,7 +61,7 @@ public class ComponentInspector extends AbstractComponent<ComponentInspector>
 
     Focusable currentFocus = null;
 
-    public ComponentInspector(Color color, 
+    public ComponentInspectorLegacy(Color color, 
                               Dimension d, 
                               Component<?> componentToInspect,
                               FocusManager focusManagerToInspect) {
@@ -80,7 +93,7 @@ public class ComponentInspector extends AbstractComponent<ComponentInspector>
         if (currentViewType == VIEW_TYPE.COMPONENT_VIEW) {
             TreeView<Component<?>> tvComponents = new TreeView<Component<?>>(Colors.IBlu, new Dimension.Simple(90, 60),
                     (node) -> nodeName(node));
-            tvComponents.setModel(new FilteredTreeViewModel<Component<?>>((c)->c != ComponentInspector.this, new HasChildrenTreeViewModel<Component<?>>(componentToInspect)));
+            tvComponents.setModel(new FilteredTreeViewModel<Component<?>>((c)->c != ComponentInspectorLegacy.this, new HasChildrenTreeViewModel<Component<?>>(componentToInspect)));
             tvComponents.expandAll();     // the inspector shows the whole tree
 
             if (scrollingArea != null) {
@@ -181,7 +194,7 @@ public class ComponentInspector extends AbstractComponent<ComponentInspector>
     private void requestSetView(EventBus eventBus, boolean updateOnViewTypeChanged) {
         if (delayedSetView == null) {
             delayedSetView = new TimedRequestedController(()->{
-                                    Dimension currentSize = ComponentInspector.this.scrollingArea;
+                                    Dimension currentSize = ComponentInspectorLegacy.this.scrollingArea;
                                     __setView(currentSize);
                                     eventBus.raiseEvent(new RequestUpdateCanvasEvent(this));
                                 }) {
@@ -304,7 +317,7 @@ public class ComponentInspector extends AbstractComponent<ComponentInspector>
         if (this.scrollingArea == null) {
             return Rectangle.ZERO;
         }
-        return this.scrollingArea.getRectangleForClearAndFill();
+        return this.scrollingArea.getWrappedComponent();     // what the pane's own getRectangleForClearAndFill returns (protected: another package)
     }
 
     @Override
@@ -343,7 +356,7 @@ public class ComponentInspector extends AbstractComponent<ComponentInspector>
     public static final WindowFrame resizableInspector(TUIApp tApp) {
 
         
-        ComponentInspector inspector = new ComponentInspector(Colors.BIGre, 
+        ComponentInspectorLegacy inspector = new ComponentInspectorLegacy(Colors.BIGre, 
                                                               new Dimension.Simple(25, 60),
                                                               (Component<?>) tApp.getMainApplicationPanel(), 
                                                               tApp.getApplicationFocusManager());
@@ -352,7 +365,7 @@ public class ComponentInspector extends AbstractComponent<ComponentInspector>
 
         tApp.getEventBus().appendEventHandler(inspector.toggleViewEventHandler());
         tApp.getEventBus().appendEventHandler(inspector.refreshEventHandler());
-        // every 1/4 second we update ComponentInspector with current component hierarchy and focus data
+        // every 1/4 second we update ComponentInspectorLegacy with current component hierarchy and focus data
         tApp.getEventBus().appendIdleEventHandler(new RepeatingInterval(2000, (te) -> {
             inspector.refreshEventHandler().handle(te);
         }));

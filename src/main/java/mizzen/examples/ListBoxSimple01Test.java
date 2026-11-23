@@ -2,7 +2,7 @@ package mizzen.examples;
 
 import mizzen.app.TUIApp;
 import mizzen.components.Component;
-import mizzen.components.ComponentInspector;
+import mizzen.components.legacy.ComponentInspectorLegacy;
 import mizzen.components.TextComponent;
 import mizzen.components.composite.HorizontalPanel;
 import mizzen.components.composite.VerticalPanel;
@@ -62,7 +62,7 @@ public class ListBoxSimple01Test {
             
             tApp.getMainApplicationPanel().add(mainPanel);
             
-            ComponentInspector componentInspector = new ComponentInspector(Colors.BIGre, 
+            ComponentInspectorLegacy componentInspector = new ComponentInspectorLegacy(Colors.BIGre, 
                                                                            new Dimension.Simple((int)(tApp.getMainApplicationPanel().getHeight()-2),
                                                                            (int)(tApp.getMainApplicationPanel().getWidth()*.55)), 
                                                                            (Component<?>)tApp.getMainApplicationPanel(), tApp.getApplicationFocusManager());

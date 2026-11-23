@@ -8,7 +8,7 @@ import mizzen.components.BorderedComponent;
 import mizzen.components.ButtonBar;
 import mizzen.components.ChildComponentManager;
 import mizzen.components.Component;
-import mizzen.components.ComponentInspector;
+import mizzen.components.legacy.ComponentInspectorLegacy;
 import mizzen.components.TextComponent;
 import mizzen.components.WindowFrame;
 import mizzen.components.composite.Composite;
@@ -159,7 +159,7 @@ public class TextBoxTest {
 
             tApp.getMainApplicationPanel().add(3, 5, desktopWF);
 
-            ComponentInspector componentInspector = new ComponentInspector(Colors.BIGre, new Dimension.Simple((int)(tApp.getMainApplicationPanel().getHeight()*.55),
+            ComponentInspectorLegacy componentInspector = new ComponentInspectorLegacy(Colors.BIGre, new Dimension.Simple((int)(tApp.getMainApplicationPanel().getHeight()*.55),
                                                                                                               (int)(tApp.getMainApplicationPanel().getWidth()*.35)), 
                     (Component<?>)tApp.getMainApplicationPanel(), tApp.getApplicationFocusManager());
             horizontalPanel.add(componentInspector);
