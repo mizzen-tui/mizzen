@@ -112,13 +112,14 @@ public class LineChart extends AbstractComponentWrappper<PlotArea> implements Ha
     private int selectedIndex = -1;
     private final OnChangeListeners<Point> changeListeners = new OnChangeListeners<Point>(this);   // onChange: any number of listeners
 
-    /** sized by what holds it (a splitter's rules, a resize): it starts at no size */
     private boolean legend = true;
     private boolean legendCheckBoxes = true;
     private boolean xLabelsBelow = false;
     private boolean legendClear = false;
     private Double yRangeMin = null;                               // null: fitted to the data
     private Double yRangeMax = null;
+    private Double xRangeMin = null;                               // null: fitted to the data
+    private Double xRangeMax = null;
 
     /** as the constructor with a colour first, in its theme's colours */
     public LineChart() {
@@ -130,14 +131,16 @@ public class LineChart extends AbstractComponentWrappper<PlotArea> implements Ha
         this((Color) null, size);
     }
 
-
+    /**
+     * A chart with no size yet: what holds it gives it one (a splitter's rules, or a call to resize).
+     */
     public LineChart(Color color) {
         this(color, Dimension.ZERO);
     }
 
     public LineChart(Color color, Dimension size) {
         super(color, new PlotArea(color, size));
-        plot().axes(true)
+        getPlotArea().axes(true)
               .onDraw(this::draw)
               .onClick((click) -> {
                   Series line = seriesDrawnAs(click.shape());
@@ -158,7 +161,10 @@ public class LineChart extends AbstractComponentWrappper<PlotArea> implements Ha
               });
     }
 
-    private PlotArea plot() {
+    /**
+     * Returns the PlotArea this chart draws on: the component it wraps (getWrappedComponent()), with its real type.
+     */
+    private PlotArea getPlotArea() {
         return getWrappedComponent();
     }
 
@@ -236,7 +242,7 @@ public class LineChart extends AbstractComponentWrappper<PlotArea> implements Ha
     }
 
     public LineChart setTitle(String title) {
-        plot().setTitle(title);
+        getPlotArea().setTitle(title);
         return this;
     }
 
@@ -295,27 +301,27 @@ public class LineChart extends AbstractComponentWrappper<PlotArea> implements Ha
     public LineChart xLabelsBelow(boolean xLabelsBelow) {
         this.xLabelsBelow = xLabelsBelow;
         if (!xLabelsBelow) {
-            plot().xAxisAt(Double.NaN);
-            plot().xLabelAtCrossing(false);
+            getPlotArea().xAxisAt(Double.NaN);
+            getPlotArea().xLabelAtCrossing(false);
         }
         return refit();
     }
 
     /** false: no labels on the x axis. Default on */
     public LineChart xLabels(boolean xLabels) {
-        plot().xTickLabels(xLabels);
+        getPlotArea().xTickLabels(xLabels);
         return this;
     }
 
     /** the text of an x tick, from its x (null: no label there) - e.g. a date. Ticks stay at round x's: yours to map. null: the number, the default */
     public LineChart xLabel(DoubleFunction<String> xLabel) {
-        plot().xTickLabel(xLabel);
+        getPlotArea().xTickLabel(xLabel);
         return this;
     }
 
     /** see PlotArea.axisOverhang. false: the axes start where they cross. Default true */
     public LineChart axisOverhang(boolean axisOverhang) {
-        plot().axisOverhang(axisOverhang);
+        getPlotArea().axisOverhang(axisOverhang);
         return this;
     }
 
@@ -329,16 +335,37 @@ public class LineChart extends AbstractComponentWrappper<PlotArea> implements Ha
         return refit();
     }
 
-    // the window when a setting changes it from a plain fit: the same margins, what was asked for instead of them
-    private void showWithSettings(List<Vec2<?>> all) {
-        double x0 = Double.MAX_VALUE, x1 = -Double.MAX_VALUE, y0 = Double.MAX_VALUE, y1 = -Double.MAX_VALUE;
-        for (Vec2<?> p : all) {
-            x0 = Math.min(x0, p.getX());
-            x1 = Math.max(x1, p.getX());
-            y0 = Math.min(y0, p.getY());
-            y1 = Math.max(y1, p.getY());
+    /**
+     * Fixes the x window: from min at the left edge to max at the right edge. A null end fits the data, as both do by
+     * default. Points outside the window are not drawn.
+     * <p/>
+     * A chart of the last samples uses it so its window does not stretch as samples arrive: before the 60th sample
+     * the line fills the window from the left, and after it the window moves along.
+     * <pre>
+     *     chart.xRange(Math.max(1, sample - 59.0), Math.max(60.0, sample));    // the last 60 samples
+     * </pre>
+     */
+    public LineChart xRange(Double min, Double max) {
+        if (min != null && max != null && min >= max) {
+            throw new IllegalArgumentException("xRange: min " + min + " must be below max " + max);
         }
+        this.xRangeMin = min;
+        this.xRangeMax = max;
+        return refit();
+    }
+
+    /**
+     * Sets the window from the data's extent (x0 to x1, y0 to y1) and the settings: each end given with xRange or
+     * yRange is used as given; an end not given is the data's, with the margin fitTo would leave. Then the rows that
+     * xLabelsBelow and legendClear ask for are added under and over the data.
+     */
+    private void showWithSettings(double x0, double x1, double y0, double y1) {
         double mx = PlotArea.margin(x0, x1), my = PlotArea.margin(y0, y1);
+        double left = xRangeMin != null ? xRangeMin : x0 - mx;
+        double right = xRangeMax != null ? xRangeMax : x1 + mx;
+        if (left >= right) {
+            right = left + 1;                                      // all the data is outside the range asked for
+        }
         double bottom = yRangeMin != null ? yRangeMin : y0 - my;
         double top = yRangeMax != null ? yRangeMax : y1 + my;
         if (bottom >= top) {
@@ -352,10 +379,10 @@ public class LineChart extends AbstractComponentWrappper<PlotArea> implements Ha
         double below = bottom - labelRows * rowHeight;
         // the window first: the axis setters redraw at once, and drawn in the old window a newly shown series can be
         // billions of dots off the grid (a flat series alone had a window 0.000000001 high)
-        plot().setVisibleRange(x0 - mx, x1 + mx, below, top);
+        getPlotArea().setVisibleRange(left, right, below, top);
         if (labelRows > 0) {
-            plot().xAxisAt(bottom);
-            plot().xLabelAtCrossing(true);                         // that row is the labels' own: the first point's label fits there too
+            getPlotArea().xAxisAt(bottom);
+            getPlotArea().xLabelAtCrossing(true);                  // that row is the labels' own: the first point's label fits there too
         }
     }
 
@@ -367,8 +394,13 @@ public class LineChart extends AbstractComponentWrappper<PlotArea> implements Ha
         return series.size();
     }
 
+    /**
+     * Sets the window again from the shown series' points and the settings, and redraws. With no points yet, the window
+     * is the ranges given with xRange and yRange, and 0 to 1 for an end not given, so an empty chart already shows the
+     * axes it will have.
+     */
     private LineChart refit() {
-        if (plot() == null) {
+        if (getPlotArea() == null) {
             return this;                                           // still being built
         }
         List<Vec2<?>> all = new ArrayList<Vec2<?>>();
@@ -381,11 +413,18 @@ public class LineChart extends AbstractComponentWrappper<PlotArea> implements Ha
             }
         }
         if (all.isEmpty()) {
-            plot().redraw();
-        } else if (xLabelsBelow || legendClear || yRangeMin != null || yRangeMax != null) {
-            showWithSettings(all);
+            showWithSettings(0, 1, 0, 1);                          // no data yet: the ranges given, else 0 to 1
+        } else if (xLabelsBelow || legendClear || yRangeMin != null || yRangeMax != null || xRangeMin != null || xRangeMax != null) {
+            double x0 = Double.MAX_VALUE, x1 = -Double.MAX_VALUE, y0 = Double.MAX_VALUE, y1 = -Double.MAX_VALUE;
+            for (Vec2<?> p : all) {
+                x0 = Math.min(x0, p.getX());
+                x1 = Math.max(x1, p.getX());
+                y0 = Math.min(y0, p.getY());
+                y1 = Math.max(y1, p.getY());
+            }
+            showWithSettings(x0, x1, y0, y1);
         } else {
-            plot().fitTo(all);
+            getPlotArea().fitTo(all);
         }
         return this;
     }
@@ -460,7 +499,7 @@ public class LineChart extends AbstractComponentWrappper<PlotArea> implements Ha
         }
         selectedSeries = s;
         selectedIndex = index;
-        plot().redraw();
+        getPlotArea().redraw();
         if (bus == null) {
             return;
         }
@@ -501,11 +540,11 @@ public class LineChart extends AbstractComponentWrappper<PlotArea> implements Ha
 
     /** the point of a series nearest a data position - measured on screen, so x and y count alike */
     private int nearestPoint(Series s, Vec2<?> at) {
-        Position mouse = plot().toGrid(at.getX(), at.getY());
+        Position mouse = getPlotArea().toGrid(at.getX(), at.getY());
         int best = 0;
         double bestDistance = Double.MAX_VALUE;
         for (int i = 0; i < s.points.size(); i++) {
-            Position p = plot().toGrid(s.points.get(i)[0], s.points.get(i)[1]);
+            Position p = getPlotArea().toGrid(s.points.get(i)[0], s.points.get(i)[1]);
             double d = Math.hypot(p.getRow() - mouse.getRow(), p.getCol() - mouse.getCol());
             if (d < bestDistance) {
                 bestDistance = d;
@@ -538,10 +577,10 @@ public class LineChart extends AbstractComponentWrappper<PlotArea> implements Ha
         legend(pen);
         Point selected = getValue();
         if (selected != null) {
-            double w = plot().characterWidth(), h = plot().characterHeight();
+            double w = getPlotArea().characterWidth(), h = getPlotArea().characterHeight();
             pen.color(colorOf(selectedSeries)).text(selected.x() - w / 2, selected.y(), "◆");
             String label = ChartItems.format(selected.x()) + ", " + ChartItems.format(selected.y());
-            double x = Math.min(selected.x() + w, plot().getXMax() - (label.length() + 1) * w);
+            double x = Math.min(selected.x() + w, getPlotArea().getXMax() - (label.length() + 1) * w);
             pen.text(x, selected.y() + h, label);
         }
     }
@@ -554,14 +593,14 @@ public class LineChart extends AbstractComponentWrappper<PlotArea> implements Ha
         if (!legend) {
             return;
         }
-        double w = plot().characterWidth(), h = plot().characterHeight();
+        double w = getPlotArea().characterWidth(), h = getPlotArea().characterHeight();
         int box = legendCheckBoxes ? 4 : 0;
         int widest = 0;
         for (Series s : series.values()) {
             widest = Math.max(widest, box + nameText(s).length());
         }
-        double x = plot().getXMax() - (widest + 1) * w;
-        double y = plot().getYMax() - h / 2;
+        double x = getPlotArea().getXMax() - (widest + 1) * w;
+        double y = getPlotArea().getYMax() - h / 2;
         for (Series s : series.values()) {
             Color color = s.visible ? colorOf(s) : getTheme().disabledColor();
             if (legendCheckBoxes) {

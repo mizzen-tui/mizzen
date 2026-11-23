@@ -61,7 +61,7 @@ public class BarChart<T> extends AbstractComponentWrappper<PlotArea> implements 
     public BarChart(Color color, Dimension size) {
         super(color, new PlotArea(color, size));
         items.colors(color);
-        plot().axes(true)
+        getPlotArea().axes(true)
               .xTickLabels(false)
               .yAxisAt(-Double.MAX_VALUE)                       // the left edge, not through the first bar
               .onDraw(this::draw)
@@ -74,7 +74,10 @@ public class BarChart<T> extends AbstractComponentWrappper<PlotArea> implements 
         refit();
     }
 
-    private PlotArea plot() {
+    /**
+     * Returns the PlotArea this chart draws on: the component it wraps (getWrappedComponent()), with its real type.
+     */
+    private PlotArea getPlotArea() {
         return getWrappedComponent();
     }
 
@@ -113,7 +116,7 @@ public class BarChart<T> extends AbstractComponentWrappper<PlotArea> implements 
     }
 
     public BarChart<T> setTitle(String title) {
-        plot().setTitle(title);
+        getPlotArea().setTitle(title);
         return this;
     }
 
@@ -141,14 +144,14 @@ public class BarChart<T> extends AbstractComponentWrappper<PlotArea> implements 
 
     /** the window: a slot per bar across, 0 to just above the tallest bar up - plus a row below 0 for the names */
     private BarChart<T> refit() {
-        if (plot() == null) {
+        if (getPlotArea() == null) {
             return this;                                          // still being built
         }
         int n = Math.max(1, items.count());
         double top = items.max() > 0 ? items.max() * 1.15 : 1;
-        plot().setVisibleRange(-0.6, n - 0.4, 0, top);
-        double nameRow = plot().characterHeight() * 1.5;       // with this window: one and a half rows of names
-        plot().setVisibleRange(-0.6, n - 0.4, -nameRow, top);
+        getPlotArea().setVisibleRange(-0.6, n - 0.4, 0, top);
+        double nameRow = getPlotArea().characterHeight() * 1.5;       // with this window: one and a half rows of names
+        getPlotArea().setVisibleRange(-0.6, n - 0.4, -nameRow, top);
         return this;
     }
 
@@ -174,8 +177,8 @@ public class BarChart<T> extends AbstractComponentWrappper<PlotArea> implements 
 
     private void draw(Pen pen) {
         bars.clear();
-        double charWidth = plot().characterWidth();
-        double charHeight = plot().characterHeight();
+        double charWidth = getPlotArea().characterWidth();
+        double charHeight = getPlotArea().characterHeight();
         int nameChars = Math.max(1, (int) Math.floor(1 / charWidth) - 1);        // a slot's width, in characters
         for (int i = 0; i < items.count(); i++) {
             double value = items.value(i);

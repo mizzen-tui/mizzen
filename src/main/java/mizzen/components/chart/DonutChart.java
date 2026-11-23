@@ -63,7 +63,7 @@ public class DonutChart<T> extends AbstractComponentWrappper<PlotArea> implement
 
     public DonutChart(Color color, Dimension size) {
         super(color, new PlotArea(color, size));
-        plot().scaling(PlotArea.Scaling.EQUAL)
+        getPlotArea().scaling(PlotArea.Scaling.EQUAL)
               .setVisibleRange(-1.15, 1.15 + LEGEND_WIDTH, -1.15, 1.15)
               .onDraw(this::draw)
               .onClick((click) -> {
@@ -74,7 +74,10 @@ public class DonutChart<T> extends AbstractComponentWrappper<PlotArea> implement
               });
     }
 
-    private PlotArea plot() {
+    /**
+     * Returns the PlotArea this chart draws on: the component it wraps (getWrappedComponent()), with its real type.
+     */
+    private PlotArea getPlotArea() {
         return getWrappedComponent();
     }
 
@@ -109,7 +112,7 @@ public class DonutChart<T> extends AbstractComponentWrappper<PlotArea> implement
     }
 
     public DonutChart<T> setTitle(String title) {
-        plot().setTitle(title);
+        getPlotArea().setTitle(title);
         return this;
     }
 
@@ -126,7 +129,7 @@ public class DonutChart<T> extends AbstractComponentWrappper<PlotArea> implement
 
     /** draw again - e.g. after your objects' sizes changed */
     public DonutChart<T> redraw() {
-        plot().redraw();
+        getPlotArea().redraw();
         return this;
     }
 
@@ -170,8 +173,8 @@ public class DonutChart<T> extends AbstractComponentWrappper<PlotArea> implement
         legend(pen);
         ChartItem<T> selected = getValue();
         if (selected != null && hole > 0.3) {
-            centred(pen, 0, plot().characterHeight() / 2, selected.label());
-            centred(pen, 0, -plot().characterHeight() / 2, String.format("%.1f%%", selected.percent()));
+            centred(pen, 0, getPlotArea().characterHeight() / 2, selected.label());
+            centred(pen, 0, -getPlotArea().characterHeight() / 2, String.format("%.1f%%", selected.percent()));
         }
     }
 
@@ -194,7 +197,7 @@ public class DonutChart<T> extends AbstractComponentWrappper<PlotArea> implement
 
     /** a line per slice, right of the donut: a colour block, its name, its percent; ">" marks the selected one - clicking a line picks its slice */
     private void legend(Pen pen) {
-        double row = plot().characterHeight();
+        double row = getPlotArea().characterHeight();
         double x = 1.35;
         double y = Math.min(1.1, (items.count() - 1) * row / 2);       // centred down the side, as far as it fits
         double total = items.total();
@@ -206,6 +209,6 @@ public class DonutChart<T> extends AbstractComponentWrappper<PlotArea> implement
     }
 
     private void centred(Pen pen, double x, double y, String text) {
-        pen.color(getColor()).text(x - text.length() * plot().characterWidth() / 2, y, text);
+        pen.color(getColor()).text(x - text.length() * getPlotArea().characterWidth() / 2, y, text);
     }
 }

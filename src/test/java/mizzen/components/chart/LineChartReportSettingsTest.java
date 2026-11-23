@@ -175,4 +175,43 @@ public class LineChartReportSettingsTest extends TestCase {
         String plain = new TextSnapshot(10, 100).render(new LineChart(Colors.Cya).series("flat").add("flat", 0, 3).add("flat", 5, 3).redraw());
         assertFalse(plain, plain.contains("0.0000"));
     }
+
+    /** an empty chart shows the y range it was given, its axes at the left and the bottom - not crossing in the middle */
+    public void testAnEmptyChartShowsItsRanges() {
+        String[] page = page(new LineChart(Colors.Cya).series("cpu").yRange(0.0, 100.0));
+        String all = String.join("\n", page);
+        assertTrue(all, all.contains("100"));
+        assertTrue(all, page[0].indexOf("100") < 10);               // the y axis at the left (x's margin), not in the middle
+    }
+
+    /** with no range given, an empty chart shows 0 to 1 (and the margin a fitted end gets), its axes at the left and the bottom */
+    public void testAnEmptyChartWithNoRangesShowsZeroToOne() {
+        String[] page = page(new LineChart(Colors.Cya).series("cpu"));
+        String all = String.join("\n", page);
+        for (String row : page) {
+            if (row.contains("1.0")) {
+                assertTrue(all, row.indexOf("1.0") < 10);               // at the left (x's margin), not in the middle
+                return;
+            }
+        }
+        fail("no 1.0 on the y axis:\n" + all);
+    }
+
+    /** xRange fixes the x window: 3 samples of 60 sit at the left, the axis still runs to 60 */
+    public void testXRange() {
+        LineChart chart = new LineChart(Colors.Cya).series("cpu").add("cpu", 1, 5).add("cpu", 2, 7).add("cpu", 3, 6)
+                .xRange(1.0, 60.0);
+        String all = String.join("\n", page(chart));
+        assertTrue(all, all.contains("50"));
+        assertFalse("not fitted to 1 to 3", all.contains("2.5"));
+    }
+
+    public void testBadXRange() {
+        try {
+            chart().xRange(2.0, 1.0);
+            fail("min above max");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage(), expected.getMessage().contains("xRange"));
+        }
+    }
 }
