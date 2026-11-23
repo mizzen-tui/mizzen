@@ -15,6 +15,9 @@ final class LegacyTheme {
             .withSubheadingColor(Colors.BCya).withMinorHeadingColor(Colors.BGre).withStrongColor(Colors.BWhi)
             .withEmphasisColor(Colors.Cya).withLinkColor(Colors.UCya).withCodeColor(Colors.Yel).withDimColor(Colors.IBla)
             .withStatusColor(Colors.IGre).withWarningColor(Colors.Yel).withDialogColor(legacyDialogColor())
+            .withSurfaceColor(new Colors.FGBGColors(Colors.BIWhi, Colors.On_IBla))   // a card: a dark grey panel
+            .cards((c) -> c.withDimColor(new Colors.FGBGColors(Colors.Whi, Colors.On_IBla))       // IBla is lost on the grey
+                    .withLinkColor(new Colors.FGBGColors(Colors.BCya.asUnderline(), Colors.On_IBla)))   // Cya is hard to read on it
             .withDrawingColors(Colors.BCya, Colors.BYel, Colors.BPur, Colors.BGre, Colors.BRed, Colors.BBlu, Colors.Yel, Colors.IBla)
             .dialogs((d) -> d.withHeadingColor(new Colors.FGBGColors(Colors.Blu, Colors.On_Whi))   // BYel can't be read on white
                     .withLinkColor(new Colors.FGBGColors(Colors.Pur, Colors.On_Whi))

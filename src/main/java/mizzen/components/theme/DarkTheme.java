@@ -46,6 +46,7 @@ final class DarkTheme {
                 .withStatusColor(rgb(SEA_GREEN, DARK_CHARCOAL))
                 .withWarningColor(rgb(GOLD, DARK_CHARCOAL))
                 .withDialogColor(rgb(SILVER_BLUE_GREY, CHARCOAL))
+                .withSurfaceColor(rgb(LIGHT_BLUE_GREY, SLATE))
                 .withStripeColor(rgb(SILVER_BLUE_GREY, DARK_SLATE))
                 .drawing(DARK_CHARCOAL, BRIGHT_CYAN, GOLD, LAVENDER,
                         LIGHT_GREEN, CORAL_RED, SKY_BLUE, SOFT_ORANGE, LIGHT_SLATE_GREY)

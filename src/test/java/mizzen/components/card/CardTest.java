@@ -52,12 +52,24 @@ public class CardTest extends TestCase {
         assertTrue(text.getColor().asString().endsWith("48;2;43;56;70m"));
     }
 
-    public void testLegacyIsABorderedPanel() {
+    /** Legacy (the default) lays a card on its dark grey surface */
+    public void testLegacyHasAGreySurface() {
+        VerticalPanel screen = new VerticalPanel();
+        TextComponent text = new TextComponent("HTTP 200");
+        screen.add(new Card().add(text));
+        assertSame(Theme.LEGACY.surfaceTheme().textColor(), text.getColor());
+        assertTrue(text.getColor().toString(), text.getColor().toString().contains("On_IBla"));
+    }
+
+    /** a theme with no surface of its own: the card is a bordered panel on the background */
+    public void testWithNoSurfaceItIsABorderedPanel() {
         VerticalPanel screen = new VerticalPanel();
         TextComponent text = new TextComponent("HTTP 200");
         Card card = new Card().add(text);
         screen.add(card);
-        assertSame(Theme.LEGACY.textColor(), text.getColor());
+        Theme noSurface = Theme.LEGACY.withSurfaceColor(null);
+        screen.setTheme(noSurface);
+        assertSame(noSurface.textColor(), text.getColor());
         assertTrue(lines(card).get(0).startsWith("┌"));
     }
 

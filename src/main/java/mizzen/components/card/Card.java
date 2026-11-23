@@ -24,7 +24,7 @@ import mizzen.geom.position.Position;
  *     │ store.example.com  │
  *     ╰────────────────────╯
  * </pre>
- * A theme with no surface of its own (Legacy) draws it as a bordered panel on the background.
+ * A theme with no surface of its own draws it as a bordered panel on the background (every built-in theme has one).
  */
 public class Card extends AbstractComponentWrappper<Composite> {
 

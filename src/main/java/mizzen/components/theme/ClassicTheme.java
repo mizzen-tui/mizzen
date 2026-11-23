@@ -28,7 +28,7 @@ final class ClassicTheme {
 
             .withStatusColor(rgb(0x8FE3C2, 0x1D3268)).withWarningColor(rgb(0xFFB86B, 0x1D3268))
 
-            .withDialogColor(rgb(0xD7DCE8, 0x2A4585)).withStripeColor(rgb(0xD7DCE8, 0x274283))
+            .withDialogColor(rgb(0xD7DCE8, 0x2A4585)).withSurfaceColor(rgb(0xFFFFFF, 0x34539E)).withStripeColor(rgb(0xD7DCE8, 0x274283))
 
             .drawing(0x1D3268, 0x7FE3F0, 0xF2D06B, 0xC9B8FF, 0x9BE29B, 0xFF8A80, 0x8FB8FF, 0xFFB86B, 0xB4BED8)
 

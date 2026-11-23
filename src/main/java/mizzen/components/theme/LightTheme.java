@@ -49,6 +49,7 @@ final class LightTheme {
                 .withStatusColor(rgb(TEAL, OFF_WHITE))
                 .withWarningColor(rgb(AMBER, OFF_WHITE))
                 .withDialogColor(rgb(CHARCOAL, WHITE))
+                .withSurfaceColor(rgb(CHARCOAL, COOL_LIGHT_GREY))
                 .withStripeColor(rgb(CHARCOAL, COOL_LIGHT_GREY))
                 .withImageBackingColor(rgb(WHITE, CHARCOAL))   // pictures in a dark frame: light pixels show
                 .drawing(OFF_WHITE, CYAN, GOLD, VIOLET, GREEN,
