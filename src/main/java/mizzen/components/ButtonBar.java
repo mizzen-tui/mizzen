@@ -1,9 +1,13 @@
 package mizzen.components;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 
+import mizzen.components.composite.Composite;
 import mizzen.components.composite.HorizontalPanel;
 import mizzen.components.input.Button;
 import mizzen.components.input.ParentFocusBehaviour;
@@ -37,10 +41,12 @@ public class ButtonBar extends ComponentWithFocus<HorizontalPanel, ButtonBar> {
 
     private Component<?> lastDivider = null;
     private List<Component<?>> nonDividerComponents;
+    private final Set<Component<?>> middleDividers = Collections.newSetFromMap(new IdentityHashMap<>());   // between two
+    private boolean syncingDividers = false;
 
     
     public ButtonBar(Color color, String name) {
-        super(color, new HorizontalPanel().setHorizontalSpacer(0));
+        super(color, new Row());
         BlockChars blockChars = this.getBlockChars();
         leftMostBorderChar = blockChars.getVERTICAL_LEFT(); 
         middleBorderChar = blockChars.getVERTICAL_LINE();
@@ -48,6 +54,84 @@ public class ButtonBar extends ComponentWithFocus<HorizontalPanel, ButtonBar> {
         this.setName(name==null? "buttonBar" : name);
         getContainer().setName(getName() +".horizontalPanel");
         nonDividerComponents = new ArrayList<>();
+        ((Row) getContainer()).onShownChanged = this::syncDividers;
+    }
+
+    /**
+     * The bar's row: a hidden or shown child (Component.hide()) is passed on to the bar, which shows or hides the
+     * separators to match (syncDividers).
+     */
+    private static class Row extends HorizontalPanel {
+        private Runnable onShownChanged;
+
+        Row() {
+            setHorizontalSpacer(0);
+        }
+
+        @Override
+        public Composite hide(Component<?> component) {
+            super.hide(component);
+            if (onShownChanged != null) {
+                onShownChanged.run();
+            }
+            return this;
+        }
+
+        @Override
+        public Composite show(Component<?> component) {
+            super.show(component);
+            if (onShownChanged != null) {
+                onShownChanged.run();
+            }
+            return this;
+        }
+    }
+
+    /**
+     * A separator only between two components that are shown: hiding a button takes its separator with it, and shown
+     * again it comes back. The end pieces stay.
+     * <pre>
+     *     ├ Restart │ Backup │ Quit ┤      Backup hidden:   ├ Restart │ Quit ┤
+     * </pre>
+     */
+    private void syncDividers() {
+        if (syncingDividers) {
+            return;                       // showing or hiding a separator comes back here
+        }
+        syncingDividers = true;
+        try {
+            List<Component<?>> children = getContainer().getAddedChildren();
+            boolean shownBefore = false;  // a shown component before this place
+            boolean dividerSince = false; // and a separator already shown after it
+            for (int i = 0; i < children.size(); i++) {
+                Component<?> child = children.get(i);
+                if (middleDividers.contains(child)) {
+                    boolean show = shownBefore && !dividerSince && shownAfter(children, i);
+                    if (show) {
+                        getContainer().show(child);
+                        dividerSince = true;
+                    } else {
+                        getContainer().hide(child);
+                    }
+                } else if (nonDividerComponents.contains(child) && getContainer().isShown(child)) {
+                    shownBefore = true;
+                    dividerSince = false;
+                }
+            }
+        } finally {
+            syncingDividers = false;
+        }
+    }
+
+    // is a component (not a separator) after index shown?
+    private boolean shownAfter(List<Component<?>> children, int index) {
+        for (int j = index + 1; j < children.size(); j++) {
+            Component<?> child = children.get(j);
+            if (nonDividerComponents.contains(child) && getContainer().isShown(child)) {
+                return true;
+            }
+        }
+        return false;
     }
     public ButtonBar(Color color) {
         this(color, "Buttonbar");
@@ -138,7 +222,9 @@ public class ButtonBar extends ComponentWithFocus<HorizontalPanel, ButtonBar> {
                 getContainer().remove(lastDivider);
             }
             if (count > 0 && this.middleBorderChar > 0) {
-                getContainer().add(new CharComponent(this.getColor(), this.middleBorderChar));
+                CharComponent divider = new CharComponent(this.getColor(), this.middleBorderChar);
+                middleDividers.add(divider);
+                getContainer().add(divider);
             }
         }
 
@@ -151,6 +237,7 @@ public class ButtonBar extends ComponentWithFocus<HorizontalPanel, ButtonBar> {
             lastDivider = new CharComponent(this.getColor(), this.rightMostBorderChar);
             getContainer().add(lastDivider);
         }
+        syncDividers();                   // the new one, or one hidden before it, may change which separators show
         getContainer().fullrecalcDim();
 
         return component;
@@ -183,13 +270,16 @@ public class ButtonBar extends ComponentWithFocus<HorizontalPanel, ButtonBar> {
         int indexInContainer = getContainer().indexOf(originalComponentAtIndex);
         
         if (count > 0 && this.middleBorderChar > 0) {
-            getContainer().insert(indexInContainer, new CharComponent(this.getColor(), this.middleBorderChar));
+            CharComponent divider = new CharComponent(this.getColor(), this.middleBorderChar);
+            middleDividers.add(divider);
+            getContainer().insert(indexInContainer, divider);
         }
 
         getContainer().insert(indexInContainer, component);
         nonDividerComponents.add(index, component);
 
         count++;
+        syncDividers();
         return component;
     }
 
@@ -237,6 +327,8 @@ public class ButtonBar extends ComponentWithFocus<HorizontalPanel, ButtonBar> {
         if (prevChild != null && isDividerComponent(prevChild)) {
             getContainer().remove(prevChild);
         }
+        middleDividers.removeIf(divider -> !getContainer().containsChild(divider));
+        syncDividers();
         if (count == 0) {
             // the last one gone: the end pieces go too. Left behind, the right end stayed in front of the left end the
             // next add puts in - a scroll pane narrowed past its buttons and widened again showed "├├┤ ^ ...", one more
@@ -273,6 +365,7 @@ public class ButtonBar extends ComponentWithFocus<HorizontalPanel, ButtonBar> {
         for (Component<?> child : new ArrayList<Component<?>>(getContainer().getAddedChildren())) {
             getContainer().remove(child);
         }
+        middleDividers.clear();
     }
 
     public Button addButton(Button theButton, KeyStroke hotKey, EventHandler handler) {
