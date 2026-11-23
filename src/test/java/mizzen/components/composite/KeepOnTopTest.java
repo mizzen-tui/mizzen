@@ -47,6 +47,17 @@ public class KeepOnTopTest extends TestCase {
         assertEquals('B', onTop());
     }
 
+    /** several kept on top: the one kept last is on top, though it was added under the one kept before it */
+    public void testTheOneKeptLastIsOnTop() {
+        TextComponent window = new TextComponent(Colors.Whi, "WWWW");
+        area.add(0, 0, window);                         // added: under bar, which is kept on top
+        assertEquals('B', onTop());
+        area.keepOnTop(window);
+        assertEquals('W', onTop());
+        area.bringToFront(a);                           // focus raising another leaves their order alone
+        assertEquals('W', onTop());
+    }
+
     public void testMovingItDownDoesNotBuryIt() {
         area.bringToBack(bar);
         assertEquals('B', onTop());

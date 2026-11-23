@@ -1092,7 +1092,9 @@ public class Composite extends AbstractComponent<Composite>
     /**
      * component stays above its siblings, whatever is raised later - a child added after it, one brought
      * to the front (focus raises what it reaches, and its parents) - e.g. a bar floating on a border, over
-     * a splitter that gets focus as its divider is dragged. Several kept on top keep their own order.
+     * a splitter that gets focus as its divider is dragged. Several kept on top: the one kept last is on top, and
+     * raising one of them (focus) does not change their order. Calling this again for one already kept puts it on top
+     * of the others kept, e.g. a window kept above a frame that was kept on top before it.
      * It floats: a sibling that fills (onResizeExpand..) fills under it, leaving it no room.
      * <pre>
      *     area.add(new Position.Simple(0, 40), bar);
@@ -1100,7 +1102,10 @@ public class Composite extends AbstractComponent<Composite>
      * </pre>
      */
     public Composite keepOnTop(Component<?> component) {
-        findChildOrFail(component, "keepOnTop").keptOnTop = true;
+        ComponentWithOffset child = findChildOrFail(component, "keepOnTop");
+        child.keptOnTop = true;
+        childrenInZOrder.remove(child);                 // the one kept last goes above the others kept on top
+        childrenInZOrder.add(child);
         raiseKeptOnTop();
         markAsDirty();
         return this;

@@ -175,6 +175,20 @@ public class ComponentInspectorTest extends TestCase {
         assertEquals("│    ┃hello┃", rows[3].substring(0, 12));
     }
 
+    /** a window added after the frame, over it, is drawn above the frame's lines */
+    public void testAWindowAddedLaterIsAboveTheFrame() {
+        Composite screen = screen();
+        TextComponent hello = (TextComponent) screen.getAddedChildren().get(0);
+        onCanvas(screen);
+        new ComponentHighlighter(screen).highlight(hello);
+        mizzen.components.WindowFrame window = new mizzen.components.WindowFrame(" W ", new TextComponent("inside"));
+        window.resize(new Dimension.Simple(4, 12));
+        screen.add(3, 7, window);
+        screen.keepOnTop(window);
+        String[] rows = rows(screen);
+        assertEquals(String.join("\n", rows), "┌ W ", rows[3].substring(7, 11));
+    }
+
     /** a tree longer than its window: the window's view scrolls it, with a bar; resizing the window resizes the view */
     public void testATallTreeScrollsInItsWindow() {
         VerticalPanel lines = new VerticalPanel();

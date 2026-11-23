@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.TreeSet;
-import java.util.stream.Collectors;
 
 import mizzen.components.composite.Composite;
 import mizzen.components.input.DraggableTextComponent;
@@ -25,6 +24,7 @@ import mizzen.events.keyboard.AsKeyboardHandler;
 import mizzen.events.keyboard.KeyEvent;
 import mizzen.events.keyboard.KeyInputEventHandler;
 import mizzen.events.keyboard.KeyboardHandler;
+import mizzen.events.mouse.Clickable;
 import mizzen.geom.Align;
 import mizzen.geom.CanResize;
 import mizzen.geom.Dimension;
@@ -76,6 +76,9 @@ public class WindowFrame extends AbstractComponent<WindowFrame> implements Paren
     private WindowViewComponent viewer;
     private Component<?> footer;                               // null: none; else the last inner row(s), above the bottom border
     private Component<?> footerOnBorder;                       // null: none; else on the bottom border line itself
+    private final CloseBox closeBox;                           // the ✕ at the right of the title bar (setClosable)
+    private boolean closable = true;
+    private Runnable closeAction;                              // null: the click removes the window from its panel
 
     // its own handlers: scrolling with the scrollbars' keys, scroll-to-view requests
     private final ChainedEventHandler ownHandlers;
@@ -114,6 +117,10 @@ public class WindowFrame extends AbstractComponent<WindowFrame> implements Paren
 
         Position anchorPos = calcAnchorPosition();
         this.resizeAnchor.moveTo(anchorPos.getRow(), anchorPos.getCol());
+
+        this.closeBox = new CloseBox(this);
+        this.banner.add(0, closeBoxColumn(), closeBox);
+        this.banner.keepOnTop(closeBox);
 
         this.setName(HasName.UTIL.deriveName(this) + "-" + title);
 
@@ -212,6 +219,80 @@ public class WindowFrame extends AbstractComponent<WindowFrame> implements Paren
 
     public Component<?> getFooterOnBorder() {
         return footerOnBorder;
+    }
+
+    /**
+     * Shows or takes off the close box (✕) at the right end of the title bar. A window has one unless this is called
+     * with false: a window in a fixed place that must stay, for example.
+     * <p/>
+     * A click on the close box removes the window from its panel, or runs the action given to setCloseAction instead.
+     * Like the title bar and the resize corner, it is for the mouse and is not a TAB stop.
+     */
+    public WindowFrame setClosable(boolean closable) {
+        this.closable = closable;
+        if (closable) {
+            closeBox.show();
+        } else {
+            closeBox.hide();
+        }
+        markAsDirty();
+        return this;
+    }
+
+    /**
+     * Says whether the window shows a close box.
+     */
+    public boolean isClosable() {
+        return closable;
+    }
+
+    /**
+     * Sets what a click on the close box does, instead of removing the window from its panel: the action does the
+     * closing, so the code that opened the window can also undo what it did on opening.
+     * <pre>
+     *     window.setCloseAction(() -> inspectorWindow.close());
+     * </pre>
+     * null goes back to removing the window from its panel.
+     */
+    public WindowFrame setCloseAction(Runnable close) {
+        this.closeAction = close;
+        return this;
+    }
+
+    /**
+     * The close box was clicked: runs the close action if there is one; otherwise removes the window from its panel
+     * (or hides it, in a parent that can't remove it) and asks for the screen to be drawn again.
+     */
+    private void closeClicked(EventBus eventBus) {
+        if (closeAction != null) {
+            closeAction.run();
+            return;
+        }
+        Object parent = getParentContainer();
+        if (parent instanceof Composite) {
+            ((Composite) parent).remove(this);
+            if (parent instanceof Component) {
+                eventBus.raiseEvent(new RequestUpdateCanvasEvent((Component<?>) parent));
+            }
+        } else {
+            hide();
+            eventBus.raiseEvent(new RequestUpdateCanvasEvent(this));
+        }
+    }
+
+    /**
+     * Returns the column in the title bar where the close box goes: its last one, just left of the window's top
+     * right corner.
+     */
+    private int closeBoxColumn() {
+        return Math.max(0, banner.getWidth() - 1);
+    }
+
+    /**
+     * Keeps the close box, if there is one, at the right end of the title bar after the title bar changed width.
+     */
+    private void placeCloseBox() {
+        banner.moveChildTo(0, closeBoxColumn(), closeBox);
     }
 
     /** the footer as wide as the window's inside; the one on the border as wide as its line less the corners */
@@ -315,9 +396,10 @@ public class WindowFrame extends AbstractComponent<WindowFrame> implements Paren
             return null;
         }
 
-        if (this.banner.containsPosition(offset.offsetAdd(this.getPositionRelativeToParent(this.banner).negate()))) {
+        Position offsetInBanner = offset.offsetAdd(this.getPositionRelativeToParent(this.banner).negate());
+        if (this.banner.containsPosition(offsetInBanner)) {
             if (this.banner instanceof GetComponentAtOffset) {
-                return ((GetComponentAtOffset) this.banner).getComponentAtOffset(offset);
+                return ((GetComponentAtOffset) this.banner).getComponentAtOffset(offsetInBanner);   // from the bar's own corner
             }
             return this.banner;
         }
@@ -425,6 +507,7 @@ public class WindowFrame extends AbstractComponent<WindowFrame> implements Paren
 
         this.sizeBounded = true;
         this.banner.resize(new Dimension.Simple(1, d.getWidth() - 2));
+        placeCloseBox();
 
         this.border.resize(d);
         this.height = this.border.getHeight();
@@ -462,6 +545,7 @@ public class WindowFrame extends AbstractComponent<WindowFrame> implements Paren
                 this.width = dimensionOfChildren.getWidth();
             }
             this.banner.resize(new Dimension.Simple(1, this.width - 2));
+            placeCloseBox();
             this.border.resize(new Dimension.Simple(this.height, this.width));
             fitFooter();
 
@@ -732,4 +816,30 @@ public class WindowFrame extends AbstractComponent<WindowFrame> implements Paren
         Logging.info("childResizedInsideViewer(): "+this.child.toString());
     }
 
+
+    /**
+     * The close box on the title bar: a ✕ that closes its window when it is clicked. It takes no focus, so a click on
+     * it leaves focus where it was.
+     */
+    private static class CloseBox extends TextComponent implements Clickable {
+
+        private final WindowFrame window;
+
+        /**
+         * Makes the ✕ for window, in the title bar's colours.
+         */
+        CloseBox(WindowFrame window) {
+            super((Color) null, "✕");
+            this.window = window;
+            this.setName("CloseBox");
+        }
+
+        /**
+         * Closes the window, as its close action says.
+         */
+        @Override
+        public void onClick(EventBus eventBus) {
+            window.closeClicked(eventBus);
+        }
+    }
 }

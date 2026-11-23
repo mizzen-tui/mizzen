@@ -15,7 +15,8 @@ import mizzen.util.TerminalDimensions;
 
 /**
  * Opens a ComponentInspector in a window over a running app, and closes it again: with a key, or from code (a button).
- * The window can be moved and resized with the mouse, and does not stop the app being used; TAB goes between them.
+ * The window can be moved and resized with the mouse, and closed with the ✕ on its title bar. It does not stop the
+ * app being used; TAB goes between them.
  * <pre>
  *     new InspectorWindow(tApp).onKey(Keys.F12_KEYSTROKE);                   // the app's components
  *     new InspectorWindow(tApp, partsInspector, treeAndDetails).onKey(..);   // a program's own items, and more
@@ -106,6 +107,10 @@ public class InspectorWindow {
     /**
      * Opens the window at the top right of the main panel, growing an inline app's canvas to the terminal's size
      * first. Does nothing if it is open.
+     * <p/>
+     * The first time, the window is made as tall as the tree, up to the panel's height, and as wide, up to half the
+     * panel's width. The tree is brought up to date first: an inspector made before the app's components were added
+     * would otherwise give a window sized for an empty tree. Later openings keep the size it had.
      */
     public void open() {
         if (isOpen()) {
@@ -118,7 +123,9 @@ public class InspectorWindow {
         growPanelToTheCanvas(main);
         inspector.highlightOn(main);                       // before the window: the frame's lines go under it
         if (window == null) {
+            inspector.refresh();                           // the tree as it is now: the window is sized from it
             window = scrollingWindow(title, content);
+            window.setCloseAction(this::close);
             window.resize(new Dimension.Simple(Math.max(6, Math.min(window.getHeight(), insideHeight(main) - 1)),
                                                Math.max(20, Math.min(window.getWidth(), insideWidth(main) / 2))));
         }
