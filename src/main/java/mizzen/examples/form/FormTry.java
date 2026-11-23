@@ -76,7 +76,7 @@ public class FormTry {
     /** where a picked part is drawn: a plot that draws the order's part, or nothing for a group */
     static PlotArea preview(Order order) {
         return new PlotArea(new Dimension.Simple(9, 24))
-                .showing(-1.3, 1.3, -1.3, 1.3)
+                .setVisibleRange(-1.3, 1.3, -1.3, 1.3)
                 .scaling(PlotArea.Scaling.EQUAL)
                 .axes(false)
                 .onDraw((pen) -> {

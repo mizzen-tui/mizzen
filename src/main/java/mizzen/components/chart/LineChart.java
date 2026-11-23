@@ -352,7 +352,7 @@ public class LineChart extends AbstractComponentWrappper<PlotArea> implements Ha
         double below = bottom - labelRows * rowHeight;
         // the window first: the axis setters redraw at once, and drawn in the old window a newly shown series can be
         // billions of dots off the grid (a flat series alone had a window 0.000000001 high)
-        plot().showing(x0 - mx, x1 + mx, below, top);
+        plot().setVisibleRange(x0 - mx, x1 + mx, below, top);
         if (labelRows > 0) {
             plot().xAxisAt(bottom);
             plot().xLabelAtCrossing(true);                         // that row is the labels' own: the first point's label fits there too

@@ -163,7 +163,7 @@ public class SnapshotReportDemo {
 
     /** braille from the plot: a gear inside a ring, in the plot's own units, kept in proportion */
     public static PlotArea shapes() {
-        PlotArea plotted = new PlotArea(Colors.Gre).showing(-1.3, 1.3, -1.3, 1.3)
+        PlotArea plotted = new PlotArea(Colors.Gre).setVisibleRange(-1.3, 1.3, -1.3, 1.3)
                 .scaling(PlotArea.Scaling.EQUAL).axes(false)
                 .onDraw((pen) -> {
                     pen.color(Colors.BCya).draw(new Ring(0, 0, 1.25f, 1.15f).setYUp(true).setFilled(true));

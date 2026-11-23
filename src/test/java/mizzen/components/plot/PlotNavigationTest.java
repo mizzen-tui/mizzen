@@ -13,7 +13,7 @@ public class PlotNavigationTest extends TestCase {
 
     private static PlotArea plot() {
         return new PlotArea(Colors.Gre, new Dimension.Simple(11, 11), RenderType.ASCII)
-                .showing(0, 10, 0, 10);
+                .setVisibleRange(0, 10, 0, 10);
     }
 
     /** the controls' row as drawn, colours left out */

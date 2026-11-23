@@ -146,9 +146,9 @@ public class BarChart<T> extends AbstractComponentWrappper<PlotArea> implements 
         }
         int n = Math.max(1, items.count());
         double top = items.max() > 0 ? items.max() * 1.15 : 1;
-        plot().showing(-0.6, n - 0.4, 0, top);
+        plot().setVisibleRange(-0.6, n - 0.4, 0, top);
         double nameRow = plot().characterHeight() * 1.5;       // with this window: one and a half rows of names
-        plot().showing(-0.6, n - 0.4, -nameRow, top);
+        plot().setVisibleRange(-0.6, n - 0.4, -nameRow, top);
         return this;
     }
 

@@ -35,11 +35,11 @@ import mizzen.geom.position.Vec2;
 import mizzen.textsegments.IScreenLineSegmentsBuffer;
 
 /**
- * A plot in your own numbers: you say which part of your data to show (showing), and draw in it
+ * A plot in your own numbers: you say which range of your data to show (setVisibleRange), and draw in it
  * with x to the right and y UP - the plot area works out where that falls on its grid of dots.
  * <pre>
  *     PlotArea plot = new PlotArea(color, new Dimension.Simple(20, 60))
- *             .showing(0, 2 * Math.PI, -1.5, 1.5)          // x from..to, y from..to
+ *             .setVisibleRange(0, 2 * Math.PI, -1.5, 1.5) // x from..to, y from..to
  *             .axes(true)
  *             .onDraw((pen) -> {                            // run again on every redraw
  *                 pen.color(Colors.BCya).function(Math::sin);
@@ -80,7 +80,7 @@ public class PlotArea extends AbstractComponentWrappper<Component<?>> implements
     private static final int GRAB_MARGIN = 1;                  // dots around the clicked cell that still count as on a shape
 
     private final GridContext grid;
-    private final Plotter characters;                         // the grid's characters (for text)
+    private final Plotter textLayer;                          // the grid's plotter: labels, legends and axis numbers, one character per cell
     private final int dotsPerCellRow;
     private final int dotsPerCellCol;
 
@@ -233,7 +233,7 @@ public class PlotArea extends AbstractComponentWrappper<Component<?>> implements
     private PlotArea(Color color, Dimension size, GridContext grid) {
         super(color, grid.asComponent());
         this.grid = grid;
-        this.characters = charactersOf(grid.asComponent());
+        this.textLayer = getPlotterOf(grid.asComponent());
         Position oneCell = grid.mapCharPositionToGridPosition(new Position.Simple(1, 1));
         Position origin = grid.mapCharPositionToGridPosition(Position.ZERO);
         this.dotsPerCellRow = oneCell.getRow() - origin.getRow();
@@ -243,7 +243,12 @@ public class PlotArea extends AbstractComponentWrappper<Component<?>> implements
         redraw();
     }
 
-    private static Plotter charactersOf(Component<?> gridComponent) {
+    /**
+     * Returns the Plotter that belongs to the grid: the layer of whole characters, one per cell, where text such as
+     * axis labels is written. A BrailleGrid or a BlocksGrid hands it over with getPlotter(); a grid that is itself a
+     * Plotter (the ASCII grid) is returned as it is.
+     */
+    private static Plotter getPlotterOf(Component<?> gridComponent) {
         if (gridComponent instanceof BrailleGrid) {
             return ((BrailleGrid) gridComponent).getPlotter();
         }
@@ -253,15 +258,21 @@ public class PlotArea extends AbstractComponentWrappper<Component<?>> implements
         if (gridComponent instanceof Plotter) {
             return (Plotter) gridComponent;
         }
-        throw new IllegalArgumentException("PlotArea: no characters plotter in " + gridComponent.getClass().getSimpleName());
+        throw new IllegalArgumentException("PlotArea: no Plotter in " + gridComponent.getClass().getSimpleName());
     }
 
     // ---- what to show ---------------------------------------------------------------------------
 
-    /** the window on your data: x from xMin to xMax, y from yMin (bottom) to yMax (top) */
-    public PlotArea showing(double xMin, double xMax, double yMin, double yMax) {
+    /**
+     * Sets the range of values drawn: x from xMin at the left edge to xMax at the right edge, y from yMin at the bottom
+     * edge to yMax at the top. Points outside it are not drawn. Redraws.
+     * <pre>
+     *     plot.setVisibleRange(0, 10, -1, 1);    // the point (5, 0) is drawn in the middle
+     * </pre>
+     */
+    public PlotArea setVisibleRange(double xMin, double xMax, double yMin, double yMax) {
         if (!(xMax > xMin) || !(yMax > yMin)) {
-            throw new IllegalArgumentException("PlotArea.showing: needs xMin < xMax and yMin < yMax, got x " + xMin + ".." + xMax + ", y " + yMin + ".." + yMax);
+            throw new IllegalArgumentException("PlotArea.setVisibleRange: needs xMin < xMax and yMin < yMax, got x " + xMin + ".." + xMax + ", y " + yMin + ".." + yMax);
         }
         this.xMin = xMin;
         this.xMax = xMax;
@@ -285,7 +296,7 @@ public class PlotArea extends AbstractComponentWrappper<Component<?>> implements
         }
         double mx = margin(x0, x1);
         double my = margin(y0, y1);
-        return showing(x0 - mx, x1 + mx, y0 - my, y1 + my);
+        return setVisibleRange(x0 - mx, x1 + mx, y0 - my, y1 + my);
     }
 
     /**
@@ -371,7 +382,7 @@ public class PlotArea extends AbstractComponentWrappper<Component<?>> implements
         return this;
     }
 
-    /** what to draw, in your numbers - run again on every redraw (resize, showing, scaling, redraw()) */
+    /** what to draw, in your numbers - run again on every redraw (resize, setVisibleRange, scaling, redraw()) */
     public PlotArea onDraw(Consumer<Pen> onDraw) {
         this.onDraw = onDraw == null ? (pen) -> { } : onDraw;
         redraw();
@@ -419,12 +430,12 @@ public class PlotArea extends AbstractComponentWrappper<Component<?>> implements
     public PlotArea zoom(double factor) {
         double cx = (xMin + xMax) / 2, cy = (yMin + yMax) / 2;
         double hx = (xMax - xMin) / 2 / factor, hy = (yMax - yMin) / 2 / factor;
-        return showing(cx - hx, cx + hx, cy - hy, cy + hy);
+        return setVisibleRange(cx - hx, cx + hx, cy - hy, cy + hy);
     }
 
     /** move the view by dx, dy in your numbers, e.g. pan(1, 0) shows one unit further right */
     public PlotArea pan(double dx, double dy) {
-        return showing(xMin + dx, xMax + dx, yMin + dy, yMax + dy);
+        return setVisibleRange(xMin + dx, xMax + dx, yMin + dy, yMax + dy);
     }
 
     /** move the view by a share of what it shows, e.g. panByFraction(0.1, 0) moves it a tenth of its width right, whatever the zoom */
@@ -546,8 +557,10 @@ public class PlotArea extends AbstractComponentWrappper<Component<?>> implements
         return this;
     }
 
-    // plotted when it is drawn: if redraw asked for it, or a theme was set since - its colours (drawing colours, its
-    // background) are the theme's, worked out as it is plotted
+    /**
+     * Plots again before drawing when it is needed: when redraw() was called since the last plot, or when the theme
+     * changed since then (the plot's colours come from the theme, and are looked up while plotting).
+     */
     @Override
     protected void draw(Color color, IScreenLineSegmentsBuffer segments) {
         if (plotOutOfDate || drawnIn != getTheme()) {
@@ -556,19 +569,29 @@ public class PlotArea extends AbstractComponentWrappper<Component<?>> implements
         super.draw(color, segments);
     }
 
-    // a click or a drag asks what is where: the plot as redraw last asked for, plotted now if it hasn't been yet
+    /**
+     * Makes sure the plot is up to date before a click or a drag looks up which shape is under the mouse. If redraw()
+     * was called and the plot hasn't been redone yet, it is plotted now.
+     */
     private void ensurePlotted() {
         if (plotOutOfDate) {
             plot();
         }
     }
 
-    // something to plot into: false while it is still being built (a resize from the base class) or has no room
+    /**
+     * Says whether the plot can be drawn now. It can't in two cases: while the constructor is still running (the base
+     * class's constructor calls resize before this class has made its grid), and when the area is less than one
+     * character wide.
+     */
     private boolean ready() {
         return grid != null && drawn != null && grid.getGridRectangle() != null && grid.getGridRectangle().getWidth() >= 1;
     }
 
-    // axes, then onDraw, into the grid; false: not yet anything to plot into
+    /**
+     * Draws the whole plot into the grid: the axes first, then the caller's drawing (onDraw), then the axis labels on
+     * top. Returns false, drawing nothing, when the plot can't be drawn yet (see ready()).
+     */
     private boolean plot() {
         if (!ready()) {
             return false;
@@ -683,15 +706,15 @@ public class PlotArea extends AbstractComponentWrappper<Component<?>> implements
     private void textInCell(int row, int col, String text, Color color) {
         for (int i = 0; i < text.length(); i++) {
             int c = col + i;
-            if (row < 0 || c < 0 || row >= characters.getHeight() || c >= characters.getWidth()) {
+            if (row < 0 || c < 0 || row >= textLayer.getHeight() || c >= textLayer.getWidth()) {
                 continue;
             }
-            Plotter.Plot at = characters.getPlotAt(row, c);
+            Plotter.Plot at = textLayer.getPlotAt(row, c);
             if (at != null) {
                 at.setPlotChar(text.charAt(i));
                 at.setPlotColor(onBackground(color));
             } else {
-                characters.addPlot(row, c, text.charAt(i), onBackground(color));
+                textLayer.addPlot(row, c, text.charAt(i), onBackground(color));
             }
         }
     }
@@ -725,7 +748,10 @@ public class PlotArea extends AbstractComponentWrappper<Component<?>> implements
         return niceStep(yMax - yMin, Math.max(2, dots.getHeight() / dotsPerCellRow / 4));      // ... about every 4 rows
     }
 
-    // the axes' own colour; none: this plot's - not whatever the pen drew in last
+    /**
+     * Returns the colour to draw the axes in: the one set with axesColor(..), or else this plot's own colour. Never the
+     * pen's current colour, which is whatever the caller's drawing used last.
+     */
     private Color axesColor() {
         return axesColor != null ? axesColor : getColor();
     }
@@ -775,7 +801,7 @@ public class PlotArea extends AbstractComponentWrappper<Component<?>> implements
             }
             String text = xTickLabel != null ? xTickLabel.apply(x) : label(x, xStep);
             int col = cellCol(toGrid(x, axisY).getCol());
-            if (text != null && col + text.length() <= characters.getWidth()) {     // cut at the right edge, it would mislead: left out
+            if (text != null && col + text.length() <= textLayer.getWidth()) {     // cut at the right edge, it would mislead: left out
                 textInCell(xLabelRow, col, text, axesColor());
             }
         }
@@ -818,11 +844,11 @@ public class PlotArea extends AbstractComponentWrappper<Component<?>> implements
 
     /** the grid dots of the character under the mouse; mouseOnCanvas: the mouse, relative to the screen */
     private Rectangle dotsUnder(Position mouseOnCanvas) {
-        Position charactersOnCanvas = Component.UTIL.getCanvasOffsetFor(characters);
-        if (mouseOnCanvas == null || charactersOnCanvas == null) {
+        Position textLayerOnCanvas = Component.UTIL.getCanvasOffsetFor(textLayer);
+        if (mouseOnCanvas == null || textLayerOnCanvas == null) {
             return null;
         }
-        Position cell = mouseOnCanvas.offsetAdd(charactersOnCanvas.negate());
+        Position cell = mouseOnCanvas.offsetAdd(textLayerOnCanvas.negate());
         return new Rectangle.Simple(dots.getRow() + cell.getRow() * dotsPerCellRow, dots.getCol() + cell.getCol() * dotsPerCellCol,
                                     dotsPerCellRow, dotsPerCellCol);
     }
@@ -962,7 +988,10 @@ public class PlotArea extends AbstractComponentWrappper<Component<?>> implements
         return was;
     }
 
-    // tells onDrag, then draws again: what you moved shows where you put it
+    /**
+     * Tells the onDrag listener where the dragged shape is now, then redraws, so the shape is shown where the mouse put
+     * it.
+     */
     private void report(Drag.Phase phase, Vec2<?> at, ApplicationMouseEvent e) {
         reportedAt = at;
         onDrag.accept(new Drag(reporting, at, phase, e.getEventBus()));

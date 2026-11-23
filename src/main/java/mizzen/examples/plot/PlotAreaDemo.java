@@ -93,9 +93,9 @@ public class PlotAreaDemo {
                         .drawingColor(2).draw(star)
                         .drawingColor(0).text(Math.PI / 2 - 0.2, 1.2, "peak"));
         if (was == null) {
-            plot.showing(0, 2 * Math.PI, -1.5, 1.5);
+            plot.setVisibleRange(0, 2 * Math.PI, -1.5, 1.5);
         } else {
-            plot.showing(was.getXMin(), was.getXMax(), was.getYMin(), was.getYMax()).scaling(was.getScaling());
+            plot.setVisibleRange(was.getXMin(), was.getXMax(), was.getYMin(), was.getYMax()).scaling(was.getScaling());
         }
         plot.draggable(star);
         plot.panByDrag(true);                              // drag empty space: move the view

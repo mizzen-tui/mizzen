@@ -40,7 +40,7 @@ public final class CellRenderers {
             double yMax, int least, int most) {
         Object[] shown = new Object[1];                     // the value being drawn: the area's onDraw reads it
         @SuppressWarnings("unchecked")
-        PlotArea area = new PlotArea(Colors.DEFAULT_COLOR).showing(xMin, xMax, yMin, yMax).scaling(PlotArea.Scaling.EQUAL).axes(false)
+        PlotArea area = new PlotArea(Colors.DEFAULT_COLOR).setVisibleRange(xMin, xMax, yMin, yMax).scaling(PlotArea.Scaling.EQUAL).axes(false)
                 .onDraw((pen) -> draw.accept((V) shown[0], pen));
         double rowsPerColumn = 0.5 * (yMax - yMin) / (xMax - xMin);
         return new ComponentCellRenderer<V>(ComponentCellRenderer.SizeRule.byAspect((v) -> rowsPerColumn, least, most),

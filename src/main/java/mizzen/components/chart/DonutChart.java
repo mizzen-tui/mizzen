@@ -64,7 +64,7 @@ public class DonutChart<T> extends AbstractComponentWrappper<PlotArea> implement
     public DonutChart(Color color, Dimension size) {
         super(color, new PlotArea(color, size));
         plot().scaling(PlotArea.Scaling.EQUAL)
-              .showing(-1.15, 1.15 + LEGEND_WIDTH, -1.15, 1.15)
+              .setVisibleRange(-1.15, 1.15 + LEGEND_WIDTH, -1.15, 1.15)
               .onDraw(this::draw)
               .onClick((click) -> {
                   int i = slices.indexOf(click.shape());

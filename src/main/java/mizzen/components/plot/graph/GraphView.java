@@ -316,7 +316,7 @@ public class GraphView<N> extends AbstractComponentWrappper<PlotArea> {
     public GraphView<N> renderType(RenderType renderType) {
         PlotArea was = getWrappedComponent();
         PlotArea now = plotOn(renderType, new Dimension.Simple(was.getHeight(), was.getWidth()));
-        now.showing(was.getXMin(), was.getXMax(), was.getYMin(), was.getYMax());
+        now.setVisibleRange(was.getXMin(), was.getXMax(), was.getYMin(), was.getYMax());
         setWrappedComponent(now);
         now.redraw();
         return this;
@@ -456,7 +456,7 @@ public class GraphView<N> extends AbstractComponentWrappper<PlotArea> {
 
     private PlotArea plotOn(RenderType renderType, Dimension size) {
         PlotArea plot = new PlotArea(size, renderType).scaling(PlotArea.Scaling.EQUAL)   // a circle looks round
-                .showing(-30, 30, -20, 20);
+                .setVisibleRange(-30, 30, -20, 20);
         plot.panByDrag(true);
         plot.onDraw((pen) -> draw(plot, pen));                   // drawn at once: before it is wrapped
         plot.onClick((click) -> {

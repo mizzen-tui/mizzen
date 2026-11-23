@@ -254,7 +254,7 @@ public class ThemeTest extends TestCase {
 
     public void testAPlotDrawsAgainInANewThemesDrawingColours() {
         Composite panel = new VerticalPanel();
-        PlotArea plot = new PlotArea(new Dimension.Simple(4, 10)).showing(0, 1, 0, 1)
+        PlotArea plot = new PlotArea(new Dimension.Simple(4, 10)).setVisibleRange(0, 1, 0, 1)
                 .onDraw((pen) -> pen.drawingColor(0).line(0, 0.5, 1, 0.5));
         panel.add(plot);
         panel.setTheme(Theme.DARK);
@@ -265,7 +265,7 @@ public class ThemeTest extends TestCase {
 
     public void testAPlotsDotsSitOnItsBackground() {
         Composite panel = new VerticalPanel();
-        PlotArea plot = new PlotArea(new Dimension.Simple(4, 10)).showing(0, 1, 0, 1)
+        PlotArea plot = new PlotArea(new Dimension.Simple(4, 10)).setVisibleRange(0, 1, 0, 1)
                 .onDraw((pen) -> pen.drawingColor(0).line(0, 0.5, 1, 0.5));
         panel.add(plot);
         panel.setTheme(Theme.DARK.dialogTheme());

@@ -17,7 +17,7 @@ import mizzen.textsegments.ScreenLineSegmentsBuffer;
  * A component drawn in a cell - a drawing, an image, a meter, a sparkline: the component shows the
  * value at the cell's size, and its segments are the cell.
  * <pre>
- *     PlotArea area = new PlotArea(Colors.Gre).showing(-1.3, 1.3, -1.3, 1.3).axes(false);
+ *     PlotArea area = new PlotArea(Colors.Gre).setVisibleRange(-1.3, 1.3, -1.3, 1.3).axes(false);
  *     new ComponentCellRenderer&lt;Part&gt;(SizeRule.byAspect((p) -&gt; 0.5, 6, 20),
  *             (part, size) -&gt; { area.onDraw((pen) -&gt; pen.draw(part.drawing.get())); area.resize(size); return area; });
  * </pre>

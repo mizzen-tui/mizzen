@@ -88,7 +88,7 @@ public class PartsShopDemo {
                 .number("Quantity", "quantity").validate((Integer q) -> q != null && q >= 1, "1 or more");
 
         PlotArea drawing = new PlotArea()
-                .showing(-1.3, 1.3, -1.3, 1.3)                  // x and y from -1.3 to 1.3: a part, about 1 from its middle, fits
+                .setVisibleRange(-1.3, 1.3, -1.3, 1.3)         // x and y from -1.3 to 1.3: a part, about 1 from its middle, fits
                 .scaling(PlotArea.Scaling.EQUAL)
                 .axes(false)
                 .onDraw((pen) -> pen.drawingColor(itemForm.data().part.drawingColor).draw(itemForm.data().part.drawing.get()));

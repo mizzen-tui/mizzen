@@ -19,7 +19,7 @@ public class PlotAreaTest extends TestCase {
     /** an 11 x 11 plot showing x 0..10, y 0..10: one data unit per dot */
     private PlotArea area(int size) {
         return new PlotArea(Colors.Gre, new Dimension.Simple(size, size), RenderType.ASCII)
-                .showing(0, 10, 0, 10);
+                .setVisibleRange(0, 10, 0, 10);
     }
 
     // its grid, drawn - a PlotArea plots when it is drawn (redraw only asks for it), as the screen would draw it
@@ -44,7 +44,7 @@ public class PlotAreaTest extends TestCase {
 
     public void testEqualScalingKeepsProportionsAndCentres() {
         PlotArea area = new PlotArea(Colors.Gre, new Dimension.Simple(20, 20), RenderType.BRAILLE)   // 40 x 80 dots
-                .showing(0, 10, 0, 10)
+                .setVisibleRange(0, 10, 0, 10)
                 .scaling(PlotArea.Scaling.EQUAL);
         Position origin = area.toGrid(0, 0);
         int tenAcross = area.toGrid(10, 0).getCol() - origin.getCol();
@@ -68,7 +68,7 @@ public class PlotAreaTest extends TestCase {
     /** a zoomed shape is scaled at its corners - so it has no gaps (moving each plotted dot would leave them) */
     public void testAZoomedShapeHasNoGaps() {
         PlotArea area = new PlotArea(Colors.Gre, new Dimension.Simple(21, 21), RenderType.ASCII)
-                .showing(0, 2, 0, 2)                                       // ten dots per data unit
+                .setVisibleRange(0, 2, 0, 2)                                       // ten dots per data unit
                 .onDraw((pen) -> pen.draw(new Line(0f, 0f, 2f, 2f, null)));
         for (int row = 0; row <= 20; row++) {
             boolean found = false;
@@ -152,7 +152,7 @@ public class PlotAreaTest extends TestCase {
         java.util.List<String> heard = new java.util.ArrayList<String>();
         double[] x = { 5 };
         PlotArea area = new PlotArea(Colors.Gre, new Dimension.Simple(21, 21), RenderType.ASCII)
-                .showing(0, 20, 0, 20)
+                .setVisibleRange(0, 20, 0, 20)
                 .onDraw((pen) -> pen.text(x[0], 10, "node", label));
         area.onDrag((drag) -> {
             heard.add(drag.phase() + " " + (drag.shape() == label) + String.format(" %.0f,%.0f", drag.at().getX(), drag.at().getY()));
@@ -174,7 +174,7 @@ public class PlotAreaTest extends TestCase {
         Shape<?> label = new RectangleShape(new Rectangle.Simple(0, 0, 1, 1));
         java.util.List<String> heard = new java.util.ArrayList<String>();
         PlotArea area = new PlotArea(Colors.Gre, new Dimension.Simple(21, 21), RenderType.ASCII)
-                .showing(0, 20, 0, 20)
+                .setVisibleRange(0, 20, 0, 20)
                 .onDraw((pen) -> pen.text(5, 10, "node", label));
         area.onDrag((drag) -> heard.add(drag.phase() + " " + (drag.shape() == label)));
         area.redraw();

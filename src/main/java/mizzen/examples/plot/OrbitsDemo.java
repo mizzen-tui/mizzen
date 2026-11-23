@@ -70,7 +70,7 @@ public class OrbitsDemo {
                     TextComponent status = new TextComponent(" Click a planet (or its name)");
 
                     PlotArea plot = new PlotArea(new Dimension.Simple(24, 80))
-                            .showing(-5, 5, -5, 5)
+                            .setVisibleRange(-5, 5, -5, 5)
                             .scaling(PlotArea.Scaling.EQUAL)
                             .onDraw((pen) -> drawSystem(pen, time[0], displayName[0]));
                     plot.onClick((click) -> {
