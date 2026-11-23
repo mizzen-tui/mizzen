@@ -1,7 +1,10 @@
 package mizzen.core;
 
 import mizzen.controlcodes.ControlCode;
+import mizzen.controlcodes.ControlCode.BaseTextControlCode;
+import mizzen.events.keyboard.InputParserManager;
 import mizzen.geom.position.Position;
+import mizzen.util.Stty;
 
 /**
  * The canvas below the shell prompt: TerminalScreen's line tracking (LineTrackingCLIEmmitter) counts
@@ -11,6 +14,9 @@ import mizzen.geom.position.Position;
 public class InlineScreenMode implements ScreenMode {
 
     private final TerminalScreen screen;
+    private final Thread onShutdown = new Thread(this::handBackAtShutdown, "InlineScreenMode-shutdown");
+    private Canvas canvas;                     // the one drawn below the prompt; null until the terminal is taken over
+    private boolean handedBack;
 
     public InlineScreenMode(TerminalScreen screen) {
         this.screen = screen;
@@ -18,11 +24,17 @@ public class InlineScreenMode implements ScreenMode {
 
     /**
      * Paint once before raw mode: rows end with real newlines then, which scroll the terminal to make
-     * room for the canvas below the prompt.
+     * room for the canvas below the prompt. From here, an app ended by a signal (SIGTERM, SIGINT, SIGHUP: any end that
+     * runs shutdown hooks) still gives the terminal back: see handBackAtShutdown.
      */
     @Override
-    public void takeOverTerminal(Canvas canvas) {
+    public synchronized void takeOverTerminal(Canvas canvas) {
+        if (this.canvas != null) {
+            return;
+        }
+        this.canvas = canvas;
         canvas.refresh();
+        Runtime.getRuntime().addShutdownHook(onShutdown);
     }
 
     @Override
@@ -52,11 +64,50 @@ public class InlineScreenMode implements ScreenMode {
      */
     @Override
     public void handBackTerminal(Canvas canvas) {
+        synchronized (this) {
+            handedBack = true;
+            try {
+                Runtime.getRuntime().removeShutdownHook(onShutdown);
+            } catch (IllegalStateException alreadyShuttingDown) {
+                // the app is ending anyway: the hook sees handedBack and does nothing
+            } catch (IllegalArgumentException neverAdded) {
+                // the terminal was never taken over
+            }
+        }
         canvas.forgetCursor();
         if (canvas.getCanvasBackend() instanceof ScreenCanvasBackend) {
             ((ScreenCanvasBackend) canvas.getCanvasBackend()).fullUpdateOnNextRefresh();
         }
         canvas.refresh();
         screen.getEmitter().outputRenderer(ControlCode.CR);     // straight out: screen.cr() would go home first
+    }
+
+    /**
+     * The app ended without handing the terminal back (a signal: SIGTERM, SIGINT, SIGHUP). As full screen does: the
+     * mouse modes off, the cursor shown, the cursor under the canvas, the terminal out of raw mode - so the shell isn't
+     * left reading mouse clicks as text. Not redrawn: another thread may be in the middle of drawing; the last frame
+     * stays in the scrollback, as at a normal end. (SIGKILL runs no hook: nothing can be done here then.)
+     */
+    private void handBackAtShutdown() {
+        synchronized (this) {
+            if (handedBack || canvas == null) {
+                return;
+            }
+            handedBack = true;
+        }
+        InputParserManager.disableMouseTracking(screen);
+        screen.add(ControlCode.SHOW_CURSOR);
+        screen.refresh();                                                    // sends only what was queued: no redraw
+        // under the canvas: to its top line, down to its last, then onto a new line (which scrolls, at the bottom)
+        screen.getEmitter().clearLastTrackedLines(false);
+        if (canvas.getHeight() > 1) {
+            screen.getEmitter().outputRenderer(new ControlCode.CursorDown(canvas.getHeight() - 1));
+        }
+        screen.getEmitter().outputRenderer(new BaseTextControlCode("\r\n"));
+        try {
+            Stty.setCooked();
+        } catch (Exception e) {
+            // nothing more we can do at shutdown
+        }
     }
 }
