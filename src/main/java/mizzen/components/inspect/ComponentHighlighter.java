@@ -140,11 +140,12 @@ public class ComponentHighlighter {
     }
 
     /**
-     * Puts the four lines one cell outside the rectangle (given on the canvas), relative to the panel. A line, or the
-     * part of one, that would fall outside the panel is left out: the panel would otherwise grow to hold it.
+     * Puts the four lines one cell outside the rectangle (given on the canvas), relative to the panel's inside. A
+     * line, or the part of one, that would fall outside the panel's inside is left out: the panel would otherwise grow
+     * to hold it.
      */
     private void place(Rectangle onCanvas) {
-        Position origin = Component.UTIL.getCanvasOffsetFor(over);
+        Position origin = insideOnCanvas();
         if (origin == null) {
             return;
         }
@@ -164,8 +165,8 @@ public class ComponentHighlighter {
      */
     private void horizontal(TextComponent line, int row, int col, String text) {
         int from = Math.max(0, -col);
-        int to = Math.min(text.length(), over.getWidth() - col);
-        if (row < 0 || row >= over.getHeight() || from >= to) {
+        int to = Math.min(text.length(), insideWidth() - col);
+        if (row < 0 || row >= insideHeight() || from >= to) {
             line.hide();
             return;
         }
@@ -178,13 +179,30 @@ public class ComponentHighlighter {
      */
     private void vertical(TextComponent line, int row, int col, int high) {
         int from = Math.max(0, -row);
-        int to = Math.min(high, over.getHeight() - row);
-        if (col < 0 || col >= over.getWidth() || from >= to) {
+        int to = Math.min(high, insideHeight() - row);
+        if (col < 0 || col >= insideWidth() || from >= to) {
             line.hide();
             return;
         }
         String side = StringUtils.repeat("┃\n", to - from);
         show(line, row + from, col, side.substring(0, side.length() - 1));
+    }
+
+    /**
+     * Returns where the panel's inside starts on the canvas: where a child added at (0, 0) goes. A panel with a
+     * border places its children inside it, one row down and one column in.
+     */
+    private Position insideOnCanvas() {
+        Position at = Component.UTIL.getCanvasOffsetFor(over);
+        return at == null || !over.hasBorder() ? at : at.offsetAdd(1, 1);
+    }
+
+    private int insideHeight() {
+        return over.hasBorder() ? over.getHeight() - 2 : over.getHeight();
+    }
+
+    private int insideWidth() {
+        return over.hasBorder() ? over.getWidth() - 2 : over.getWidth();
     }
 
     private void show(TextComponent line, int row, int col, String text) {

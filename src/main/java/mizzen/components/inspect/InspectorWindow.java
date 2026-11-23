@@ -5,6 +5,7 @@ import mizzen.components.Component;
 import mizzen.components.HasName;
 import mizzen.components.WindowFrame;
 import mizzen.components.composite.Composite;
+import mizzen.components.scroll.ScrollView;
 import mizzen.core.ScreenCanvasBackend;
 import mizzen.events.RequestUpdateCanvasEvent;
 import mizzen.events.keyboard.KeyInputEventHandler;
@@ -117,11 +118,11 @@ public class InspectorWindow {
         growPanelToTheCanvas(main);
         inspector.highlightOn(main);                       // before the window: the frame's lines go under it
         if (window == null) {
-            window = new WindowFrame(title, content);
-            window.resize(new Dimension.Simple(Math.max(6, Math.min(window.getHeight(), main.getHeight() - 2)),
-                                               Math.max(20, Math.min(window.getWidth(), main.getWidth() / 2))));
+            window = scrollingWindow(title, content);
+            window.resize(new Dimension.Simple(Math.max(6, Math.min(window.getHeight(), insideHeight(main) - 1)),
+                                               Math.max(20, Math.min(window.getWidth(), insideWidth(main) / 2))));
         }
-        main.add(Math.max(0, Math.min(1, main.getHeight() - window.getHeight())), Math.max(0, main.getWidth() - window.getWidth()), window);
+        main.add(Math.max(0, Math.min(1, insideHeight(main) - window.getHeight())), Math.max(0, insideWidth(main) - window.getWidth()), window);
         main.keepOnTop(window);
         inspector.leaveOut(window);
         inspector.trackFocus(tApp.getApplicationFocusManager());
@@ -152,6 +153,25 @@ public class InspectorWindow {
             canvasBefore = null;
         }
         RequestUpdateCanvasEvent.invoke(tApp.getEventBus(), (Component<?>) main);
+    }
+
+    /**
+     * Returns a window that shows content in a ScrollView as big as the window's inside: when the tree is longer or
+     * wider than the window, the view scrolls it, with a scroll bar. The view, not the window, scrolls so that the
+     * line picked because focus moved to it is scrolled into view even while focus is in the app (a window only
+     * scrolls for requests while it has focus). Resizing the window with the mouse resizes the view with it.
+     */
+    static WindowFrame scrollingWindow(String title, Component<?> content) {     // package: for its test
+        ScrollView view = new ScrollView(content);
+        return new WindowFrame(title, view) {
+            @Override
+            public void resize(Dimension d) {
+                if (d != null) {
+                    view.resize(new Dimension.Simple(Math.max(1, d.getHeight() - 2), Math.max(1, d.getWidth() - 2)));   // inside the border
+                }
+                super.resize(d);
+            }
+        };
     }
 
     /**
@@ -187,6 +207,15 @@ public class InspectorWindow {
         if (tApp.getCanvas().getCanvasBackend() instanceof ScreenCanvasBackend) {
             ((ScreenCanvasBackend) tApp.getCanvas().getCanvasBackend()).fullUpdateOnNextRefresh();
         }
+    }
+
+    // the rows and columns inside the panel's border, where its children go
+    private static int insideHeight(Composite panel) {
+        return panel.hasBorder() ? panel.getHeight() - 2 : panel.getHeight();
+    }
+
+    private static int insideWidth(Composite panel) {
+        return panel.hasBorder() ? panel.getWidth() - 2 : panel.getWidth();
     }
 
     private Composite mainPanel() {

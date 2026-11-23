@@ -163,6 +163,37 @@ public class ComponentInspectorTest extends TestCase {
         assertTrue(rendered(screen), rendered(screen).contains("┃hello┃"));
     }
 
+    /** in a panel with a border, the frame is still one cell outside the component (children start inside the border) */
+    public void testTheFrameInABorderedPanel() {
+        Composite screen = screen();
+        screen.setBorder(true);
+        TextComponent hello = (TextComponent) screen.getAddedChildren().get(0);
+        onCanvas(screen);
+        new ComponentHighlighter(screen).highlight(hello);
+        String[] rows = rows(screen);
+        assertEquals(String.join("\n", rows), "│    ┏━━━━━┓", rows[2].substring(0, 12));
+        assertEquals("│    ┃hello┃", rows[3].substring(0, 12));
+    }
+
+    /** a tree longer than its window: the window's view scrolls it, with a bar; resizing the window resizes the view */
+    public void testATallTreeScrollsInItsWindow() {
+        VerticalPanel lines = new VerticalPanel();
+        for (int i = 0; i < 30; i++) {
+            lines.addText("line " + i);
+        }
+        mizzen.components.WindowFrame window = InspectorWindow.scrollingWindow(" Components ", lines);
+        window.resize(new Dimension.Simple(10, 30));
+        mizzen.components.scroll.ScrollView view = (mizzen.components.scroll.ScrollView) window.getChildren().stream()
+                .filter((c) -> c instanceof mizzen.components.scroll.ScrollView).findFirst().orElse(null);
+        assertNotNull("the window holds a view: " + window.getChildren(), view);
+        assertEquals("the window's inside", "8x28", view.getHeight() + "x" + view.getWidth());
+        assertTrue(view.canScroll());
+        String shown = new TextSnapshot(10, 30).render(window);
+        assertTrue(shown, shown.contains("▒"));
+        window.resize(new Dimension.Simple(14, 40));
+        assertEquals("12x38", view.getHeight() + "x" + view.getWidth());
+    }
+
     private static class Item {
         final String id;
         final Component<?> component;
