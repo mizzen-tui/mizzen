@@ -12,10 +12,12 @@ import mizzen.components.composite.Composite;
 import mizzen.components.composite.HorizontalPanel;
 import mizzen.components.composite.VerticalPanel;
 import mizzen.components.input.Button;
+import mizzen.components.inspect.InspectorWindow;
 import mizzen.components.theme.Theme;
 import mizzen.components.theme.ThemePickerComponent;
 import mizzen.controlcodes.color.Colors;
 import mizzen.events.focus.RequestFocusEvent;
+import mizzen.events.keyboard.Keys;
 import mizzen.geom.Dimension;
 import mizzen.geom.Rectangle;
 
@@ -128,6 +130,9 @@ public class CollapsibleSidePanelTest {
 
 
                     postSetupRunnable.run();
+
+                    // F12: what the screen is made of, in a window beside it (the legacy inspector stays on CTRL-D)
+                    new InspectorWindow(tApp).onKey(Keys.F12_KEYSTROKE);
                 //     Rectangle drawnSize = new Rectangle.Simple(tApp.getMainApplicationPanel());
                 //     Dimension targetSize = new Dimension.Simple(drawnSize.getHeight()+1, drawnSize.getWidth());
                 //     tApp.setCanvasSize(targetSize);

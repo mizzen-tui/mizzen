@@ -1,6 +1,5 @@
 package mizzen.examples;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -8,8 +7,6 @@ import mizzen.app.Embedding;
 import mizzen.app.TUIApp;
 import mizzen.components.CollapsibleSidePanel;
 import mizzen.components.Component;
-import mizzen.components.HasName;
-import mizzen.components.ParentContainer;
 import mizzen.components.TextComponent;
 import mizzen.components.composite.Composite;
 import mizzen.components.composite.HorizontalPanel;
@@ -20,6 +17,8 @@ import mizzen.components.input.tree.DefaultTreeNode;
 import mizzen.components.plot.braille.BrailleGrid;
 import mizzen.components.plot.shape.DotMatrixText;
 import mizzen.components.input.tree.TreeView;
+import mizzen.components.inspect.ComponentHighlighter;
+import mizzen.components.inspect.ComponentInspector;
 import mizzen.components.scroll.ScrollableComponent;
 import mizzen.components.tab.TabAction;
 import mizzen.components.markdown.MarkdownView;
@@ -28,9 +27,7 @@ import mizzen.components.tab.TabPanel.TabContext;
 import mizzen.components.theme.Theme;
 import mizzen.components.theme.ThemePickerComponent;
 import mizzen.controlcodes.color.Color;
-import mizzen.controlcodes.color.Colors;
 import mizzen.events.EventBus;
-import mizzen.events.OnIdleEventEventHandler.RepeatingIntervalWhileCond;
 import mizzen.events.focus.RequestFocusEvent;
 import mizzen.events.TimedRequestedController;
 import mizzen.examples.form.FormTry;
@@ -44,11 +41,8 @@ import mizzen.examples.plot.TestScale;
 import mizzen.examples.plot.TestSprites;
 import mizzen.examples.plot.image.FractalsViewer;
 import mizzen.geom.Dimension;
-import mizzen.geom.position.Position;
 import mizzen.geom.position.PositionTransform;
-import mizzen.textsegments.CleanString;
 import mizzen.util.SourceFiles;
-import mizzen.util.StringUtils;
 import mizzen.util.formatters.JavaSyntaxHilighterTextFormatter;
 import mizzen.util.formatters.TextLineFormatter;
 
@@ -230,7 +224,7 @@ public class EmbeddedAppTest {
             TabPanel learning = new TabPanel().collapseBorders(true);   // the docs' frame on the tab panel's, one line
             learning.addTab("Docs", docs);
             learning.addTab("Code", codeView);
-            learning.addTab("Components", null, new ComponentsTab(slot, right));
+            learning.addTab("Components", null, new ComponentsTab(slot, right, host));
             boolean[] learningShownBefore = { false };
 
             Consumer<EventBus> showLearning = (bus) -> {
@@ -391,157 +385,36 @@ public class EmbeddedAppTest {
     }
 
     /**
-     * What the running example is made of: a tree of its components - kind, name, size. While the tab
-     * shows, it looks once a second (on the event thread - never during a redraw) and builds the tree
-     * again only when components came or went, keeping what was open and what was picked. Pick one and
-     * it is framed in the example - drawn over it, the example itself untouched.
+     * What the running example is made of: a ComponentInspector of the example's components - kind, name, size; ▶ where
+     * keyboard focus is, ⇥ the TAB stops. While the tab shows it keeps itself up to date and follows focus. Pick one
+     * and it is framed in the example - drawn over it, the example itself untouched.
      */
     private static class ComponentsTab extends TabAction<ScrollableComponent> {
 
-        private final Composite slot;
-        private final RightSide right;
-        private final TreeView<DefaultTreeNode<Component<?>>> tree =
-                new TreeView<DefaultTreeNode<Component<?>>>((Color) null, new Dimension.Simple(1, 1), (node) -> describe(node.getValue()));
+        private final ComponentInspector<Component<?>> inspector;
 
-        ComponentsTab(Composite slot, RightSide right) {
-            this.slot = slot;
-            this.right = right;
-            tree.onChange((te) -> right.frame(tree.getValue() == null ? null : tree.getValue().getValue()));
+        ComponentsTab(Composite slot, RightSide right, TUIApp host) {
+            inspector = ComponentInspector.ofComponents(slot).highlightWith(right.highlighter);
+            inspector.trackFocus(host.getApplicationFocusManager());
         }
 
         @Override
         protected ScrollableComponent getComponent(TabContext tabContext) {
-            ScrollableComponent view = new ScrollableComponent((Color) null, tree);
+            ScrollableComponent view = new ScrollableComponent((Color) null, inspector);
             view.setTitle(" The example's components ");
             return view;
         }
 
-        private DefaultTreeNode<Component<?>> root;
-        private List<Component<?>> shown = new ArrayList<Component<?>>();   // the components in the tree: changed, it is built again
-        private int showing;                                                // which showing of the tab a timer belongs to
-        private List<Component<?>> exampleShown;                            // the slot's children the tree was built for: the running example
-
         @Override
         public void activateComponent(EventBus eventBus, TabContext tabContext, ScrollableComponent view) {
-            rebuild();
-            int mine = ++showing;
-            eventBus.appendIdleEventHandler(new RepeatingIntervalWhileCond(1000,
-                    () -> mine == showing && Component.UTIL.getCanvasOffsetFor(view) != null,   // this showing, still on screen
-                    (te) -> {
-                        if (!everyComponent(slot).equals(shown)) {
-                            rebuild();
-                        }
-                    }));
+            inspector.refresh();
+            inspector.watch(eventBus, 500);
         }
 
         @Override
         public void deactivateComponent(EventBus eventBus, TabContext tabContext, ScrollableComponent view) {
-            showing++;                                    // its timer stops
-            right.frame(null);
-        }
-
-        // the tree again, from the example as it is now - what was open stays open, what was picked stays picked
-        private void rebuild() {
-            Component<?> picked = tree.getValue() == null ? null : tree.getValue().getValue();
-            List<Component<?>> open = new ArrayList<Component<?>>();
-            if (root != null) {
-                collectOpen(root, open);
-            }
-            // another example in the slot: its components are all new, none was open - so open them all, as the first time
-            List<Component<?>> example = new ArrayList<Component<?>>(slot.getAddedChildren());
-            boolean newExample = !example.equals(exampleShown);
-            exampleShown = example;
-            root = treeOf(slot);
-            tree.setModel(root.asModel());
-            reopen(root, open, open.isEmpty() || newExample);
-            DefaultTreeNode<Component<?>> again = find(root, picked);
-            if (again != null) {
-                tree.setValue(again);
-            }
-            right.frame(again == null ? null : picked);
-            shown = everyComponent(slot);
-        }
-
-        private void collectOpen(DefaultTreeNode<Component<?>> node, List<Component<?>> open) {
-            if (tree.isExpanded(node)) {
-                open.add(node.getValue());
-            }
-            for (DefaultTreeNode<Component<?>> child : node.getChildren()) {
-                collectOpen(child, open);
-            }
-        }
-
-        // the first time (nothing open yet), everything
-        private void reopen(DefaultTreeNode<Component<?>> node, List<Component<?>> open, boolean all) {
-            if (all || open.contains(node.getValue())) {
-                tree.expand(node);
-            }
-            for (DefaultTreeNode<Component<?>> child : node.getChildren()) {
-                reopen(child, open, all);
-            }
-        }
-
-        private static DefaultTreeNode<Component<?>> find(DefaultTreeNode<Component<?>> node, Component<?> component) {
-            if (component == null) {
-                return null;
-            }
-            if (node.getValue() == component) {
-                return node;
-            }
-            for (DefaultTreeNode<Component<?>> child : node.getChildren()) {
-                DefaultTreeNode<Component<?>> found = find(child, component);
-                if (found != null) {
-                    return found;
-                }
-            }
-            return null;
-        }
-
-        // every component under the slot, in order - the same list: nothing came or went
-        private static List<Component<?>> everyComponent(Component<?> component) {
-            List<Component<?>> all = new ArrayList<Component<?>>();
-            all.add(component);
-            if (component instanceof ParentContainer) {
-                for (Component<?> child : ((ParentContainer) component).getChildren()) {
-                    all.addAll(everyComponent(child));
-                }
-            }
-            return all;
-        }
-
-        private static DefaultTreeNode<Component<?>> treeOf(Component<?> component) {
-            DefaultTreeNode<Component<?>> node = new DefaultTreeNode<Component<?>>(component);
-            if (component instanceof ParentContainer) {
-                for (Component<?> child : ((ParentContainer) component).getChildren()) {
-                    node.add(treeOf(child));
-                }
-            }
-            return node;
-        }
-
-        // e.g. TableComponent "sales"  9x70, or TextComponent 'Text boxes'  1x10 - an anonymous class by what it extends
-        private static String describe(Component<?> component) {
-            Class<?> type = component.getClass();
-            while (type.isAnonymousClass()) {
-                type = type.getSuperclass();
-            }
-            String name = component instanceof HasName ? ((HasName<?>) component).getName() : null;
-            String named = name == null || name.isEmpty() || name.length() > 30 ? "" : " \"" + name + "\"";
-            String text = component instanceof TextComponent ? " '" + shown(((TextComponent) component).getText()) + "'" : "";
-            return type.getSimpleName() + named + text + "  " + component.getHeight() + "x" + component.getWidth();
-        }
-
-        // a text as one short line: colour codes out, its first line only, cut to 30 - "…" says there is more
-        private static String shown(String text) {
-            String plain = text == null ? "" : CleanString.UTIL.clean(text).trim();
-            int lineEnd = plain.indexOf('\n');
-            boolean more = lineEnd >= 0;
-            String line = more ? plain.substring(0, lineEnd).trim() : plain;
-            if (line.length() > 30) {
-                line = line.substring(0, 30);
-                more = true;
-            }
-            return more ? line + "…" : line;
+            inspector.stopWatching();
+            inspector.pick(null);
         }
     }
 
@@ -549,22 +422,22 @@ public class EmbeddedAppTest {
      * The right side: the running example, in its slot, and the learning panel if shown - below it, to its right, or
      * alone (the example runs on, out of sight). A FlipSplitter holds the two; its control floats at the top right,
      * over whichever border is there. The slot sits in a holder it never leaves, so the example runs on whatever
-     * happens around it. A component picked in the panel is framed: four lines over the holder, kept on top.
+     * happens around it. A component picked in the panel is framed by a ComponentHighlighter over the holder.
      */
     private static class RightSide {
 
         final Composite area = new Composite();          // what the page holds: the holder, or the splitter around it
         private final Composite holder = new Composite();  // the slot's one parent, for good
         private FlipSplitter split;                       // made when the learning panel first shows
-        private Component<?> framed;                      // the component picked in it, framed in the example
-        private final List<TextComponent> frameLines = new ArrayList<TextComponent>();
+        final ComponentHighlighter highlighter;           // frames the component picked in the Components tab
 
         RightSide(Composite slot) {
             holder.add(slot);
             holder.onResizeExpandDownAndRight(slot);
             area.add(holder);
             area.onResizeExpandDownAndRight(holder);
-            holder.appendOnResize((size) -> placeFrame());   // the example resized: the frame follows its component
+            highlighter = new ComponentHighlighter(holder);
+            holder.appendOnResize((size) -> highlighter.update());   // the example resized: the frame follows its component
         }
 
         /** the learning panel shown where the control says; null: none - the example alone, the control gone */
@@ -588,36 +461,7 @@ public class EmbeddedAppTest {
 
         /** a frame around component, over the running example; null: none */
         void frame(Component<?> component) {
-            framed = component;
-            placeFrame();
-        }
-
-        // four lines around the framed component - one cell outside it, so it stays readable - where it is
-        // now, kept on top of the example
-        private void placeFrame() {
-            for (TextComponent line : frameLines) {
-                holder.remove(line);
-            }
-            frameLines.clear();
-            Position at = framed == null ? null : Component.UTIL.getCanvasOffsetFor(framed);
-            Position origin = Component.UTIL.getCanvasOffsetFor(holder);
-            if (at == null || origin == null || framed.getHeight() < 1 || framed.getWidth() < 1) {
-                return;
-            }
-            int top = at.getRow() - origin.getRow() - 1, left = at.getCol() - origin.getCol() - 1;
-            int high = framed.getHeight(), wide = framed.getWidth();
-            String side = StringUtils.repeat("┃\n", high);
-            frameLine(top, left, "┏" + StringUtils.repeat("━", wide) + "┓");
-            frameLine(top + 1, left, side.substring(0, side.length() - 1));
-            frameLine(top + 1, left + wide + 1, side.substring(0, side.length() - 1));
-            frameLine(top + high + 1, left, "┗" + StringUtils.repeat("━", wide) + "┛");
-        }
-
-        private void frameLine(int row, int col, String text) {
-            TextComponent line = new TextComponent(Colors.BPur, text);
-            holder.add(new Position.Simple(Math.max(0, row), Math.max(0, col)), line);
-            holder.keepOnTop(line);
-            frameLines.add(line);
+            highlighter.highlight(component);
         }
     }
 
