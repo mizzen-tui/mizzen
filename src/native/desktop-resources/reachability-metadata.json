@@ -1,0 +1,7 @@
+{
+  "resources": [
+    { "glob": "mizzen/examples/sampledata/**" },
+    { "glob": "mizzen/examples/**/*.java" },
+    { "glob": "*.md" }
+  ]
+}

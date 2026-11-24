@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# native-trace [--conf FILE] -- COMMAND [ARGS]...
+#
+# Runs COMMAND with GraalVM's JVM first on PATH (and as JAVA_HOME) and its tracing agent on every JVM COMMAND starts:
+# each class, method, field and resource the app reaches by name is written to CONFIG_DIR (its first folder), merged with what earlier
+# runs wrote. COMMAND is whatever drives the app through what it can do: for a terminal app a driver script (keys,
+# clicks, a resize), so it is a command, not a main class. Run it once per way of using the app; the runs add up.
+set -uo pipefail
+source "$(dirname "$0")/lib/common.sh"
+source "$(dirname "$0")/lib/args.sh"
+load_config "$CONF_FILE"
+arch=$(machine_arch)
+
+[ "${#REST[@]}" -gt 0 ] || die "no command to trace: native-trace -- COMMAND [ARGS]..."
+check_arch_name "$arch"
+check_graalvm "$arch"
+stop_if_missing
+
+home=$(graalvm_home_for "$arch")
+config=$(project_path "${CONFIG_DIR%%:*}")     # the first folder: the traced config; any others are hand-written
+mkdir -p "$config"
+say "Tracing into $config"
+export JAVA_HOME="$home"
+export PATH="$home/bin:$PATH"
+export JAVA_TOOL_OPTIONS="-agentlib:native-image-agent=config-merge-dir=$config,config-write-period-secs=5,config-write-initial-delay-secs=5 ${JAVA_TOOL_OPTIONS:-}"
+"${REST[@]}"
+status=$?
+say "Traced (exit $status): $config"
+exit $status

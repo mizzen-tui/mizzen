@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# native-build [--conf FILE] [--arch ARCH]...
+#
+# Builds the project's binary for this machine's arch (or ARCHES in the config, or each --arch) into
+# OUT_DIR/<arch>/<NAME>/: the binary, the AWT libraries it loads beside it (native-image writes them when the app uses
+# images), GraalVM's licence, and NAME.stamp saying what it was built from. Mostly static: everything is inside except
+# glibc, so it runs on any Linux with glibc GLIBC_FLOOR or newer. BUILD_IN=docker builds in BUILDER_IMAGE, whose old
+# glibc sets that floor; BUILD_IN=host builds with GraalVM on this machine. Takes minutes.
+set -uo pipefail
+source "$(dirname "$0")/lib/common.sh"
+source "$(dirname "$0")/lib/args.sh"
+load_config "$CONF_FILE"
+arches=${ARCH_LIST:-${ARCHES:-$(machine_arch)}}
+
+say "Checking what the build needs"
+check_project
+check_tool flock "native-build runs one build of a binary at a time"
+check_memory
+check_disk "$(project_path "$OUT_DIR")" 1 "the binaries"
+for arch in $arches; do
+    check_arch_name "$arch" || continue
+    if [ "$BUILD_IN" = docker ]; then
+        check_docker
+        if docker info >/dev/null 2>&1; then
+            check_builder_image "$arch" yes
+            check_emulation "$arch"
+        fi
+    else
+        [ "$arch" = "$(machine_arch)" ] || missing "an $arch machine" "BUILD_IN=host builds only for this machine's arch" "build on an $arch machine, or BUILD_IN=docker"
+        check_graalvm "$arch"
+    fi
+done
+stop_if_missing
+
+for arch in $arches; do
+    out=$(project_path "$OUT_DIR")/$arch/$NAME
+    stage=$(project_path "$OUT_DIR")/$arch/.stage-$NAME
+    say ""
+    say "Building $NAME for $arch into $out"
+    # one build of a binary at a time: a second one would delete the folders the first has mounted in its container,
+    # and docker would make them again as root
+    mkdir -p "$(dirname "$out")"
+    exec 9>"$(dirname "$out")/.$NAME.lock"
+    flock -n 9 || die "another build of $NAME for $arch is running (lock: $(dirname "$out")/.$NAME.lock); wait for it to end"
+    rm -rf "$out" "$stage" && mkdir -p "$out" "$stage/cp" || die "can't make $out (are its folders owned by someone else?)"
+    # the classpath, copied in one folder so the container sees it whatever the jars' own folders are
+    cp_in_container=""
+    IFS=: read -r -a jars <<< "$CLASSPATH"
+    for jar in "${jars[@]}"; do
+        [ -n "$jar" ] || continue
+        cp "$(project_path "$jar")" "$stage/cp/"
+        cp_in_container="$cp_in_container:/stage/cp/$(basename "$jar")"
+    done
+    cp_in_container=${cp_in_container#:}
+    args=(-H:+UnlockExperimentalVMOptions -H:+StaticExecutableWithDynamicLibC -Djava.awt.headless=true "-J-Xmx${BUILD_MEMORY_GB}g")
+    # the app's config: each folder in CONFIG_DIR (the traced one first, then any written by hand), as given
+    config_dirs=""
+    n=0
+    IFS=: read -r -a folders <<< "$CONFIG_DIR"
+    for folder in "${folders[@]}"; do
+        folder=$(project_path "$folder")
+        if [ -d "$folder" ] && [ -n "$(ls -A "$folder" 2>/dev/null)" ]; then
+            n=$((n + 1))
+            cp -r "$folder" "$stage/config$n"
+            config_dirs="$config_dirs,/stage/config$n"
+        fi
+    done
+    [ -n "$config_dirs" ] && args+=("-H:ConfigurationFileDirectories=${config_dirs#,}")
+    # shellcheck disable=SC2206
+    extra=($EXTRA_ARGS)
+    args+=("${extra[@]}" -cp "$cp_in_container" -o "/out/$NAME" "$MAIN_CLASS")
+    if [ "$BUILD_IN" = docker ]; then
+        docker run --rm --platform "$(docker_platform_for "$arch")" -u "$(id -u):$(id -g)" \
+            -v "$stage:/stage:ro" -v "$out:/out" -w /out "$(builder_tag "$arch")" "${args[@]}" \
+            || die "native-image failed for $arch (its output is above)"
+        licence_from="docker"
+    else
+        home=$(graalvm_home_for "$arch")
+        local_args=("${args[@]//\/stage/$stage}")
+        local_args=("${local_args[@]//\/out\//$out/}")
+        (cd "$out" && "$home/bin/native-image" "${local_args[@]}") || die "native-image failed (its output is above)"
+        licence_from="$home"
+    fi
+    # GraalVM's licence beside the binary and its libraries (GPLv2 with the Classpath Exception)
+    if [ "$licence_from" = docker ]; then
+        docker run --rm --platform "$(docker_platform_for "$arch")" -u "$(id -u):$(id -g)" -v "$out:/out" --entrypoint sh \
+            "$(builder_tag "$arch")" -c 'cp "$JAVA_HOME/LICENSE.txt" /out/GRAALVM-LICENSE.txt 2>/dev/null || cp "$(dirname "$(readlink -f "$(command -v native-image)")")/../LICENSE.txt" /out/GRAALVM-LICENSE.txt'
+    else
+        cp "$licence_from/LICENSE.txt" "$out/GRAALVM-LICENSE.txt"
+    fi
+    {
+        printf 'name=%s\nmain=%s\narch=%s\ngraalvm=%s\nglibc_floor=%s\nbuilt_in=%s\n' \
+            "$NAME" "$MAIN_CLASS" "$arch" "$GRAALVM_VERSION" "$([ "$BUILD_IN" = docker ] && printf '%s' "$GLIBC_FLOOR" || ldd --version | awk 'NR == 1 { print $NF }')" "$BUILD_IN"
+        if git -C "$PROJECT_DIR" rev-parse --short HEAD >/dev/null 2>&1; then
+            printf 'commit=%s%s\n' "$(git -C "$PROJECT_DIR" rev-parse --short HEAD)" "$(git -C "$PROJECT_DIR" diff --quiet HEAD 2>/dev/null || printf '+changes')"
+        fi
+        for jar in "${jars[@]}"; do
+            [ -n "$jar" ] && printf 'jar=%s %s\n' "$(sha256sum "$(project_path "$jar")" | awk '{ print $1 }')" "$jar"
+        done
+    } > "$out/$NAME.stamp"
+    rm -rf "$stage"
+    say "Built: $out"
+    ls -la "$out" | sed 's/^/  /'
+done

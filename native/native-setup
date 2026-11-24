@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# native-setup [--conf FILE] [--arch ARCH]...
+#
+# Gets what native builds need, for this machine's arch (or each --arch): GraalVM, downloaded and checked against the
+# checksum in the config and unpacked in GRAALVM_CACHE; the builder image (BUILD_IN=docker) and the test images,
+# pulled at the digests in the config. Safe to run again: what is there already is kept.
+set -uo pipefail
+source "$(dirname "$0")/lib/common.sh"
+source "$(dirname "$0")/lib/args.sh"
+load_config "$CONF_FILE"
+arches=${ARCH_LIST:-$(machine_arch)}
+
+say "Checking what setup needs"
+for arch in $arches; do check_arch_name "$arch"; done
+check_bash
+check_downloader
+check_tool tar "GraalVM is a tar.gz"
+check_tool sha256sum "GraalVM's download is checked against the checksum in the config"
+check_disk "$GRAALVM_CACHE" 2 "GraalVM, unpacked"
+[ "$BUILD_IN" = docker ] && check_docker
+stop_if_missing
+
+download() {        # download URL FILE
+    if command -v curl >/dev/null 2>&1; then
+        curl -fL --progress-bar -o "$2" "$1"
+    else
+        wget -q --show-progress -O "$2" "$1"
+    fi
+}
+
+for arch in $arches; do
+    home=$(graalvm_home_for "$arch")
+    say ""
+    say "GraalVM $GRAALVM_VERSION for $arch"
+    if [ "$arch" != "$(machine_arch)" ] && [ "$BUILD_IN" = docker ]; then
+        ok "not needed here: an $arch build runs in its builder image, and tracing runs on an $arch machine"
+    elif [ -x "$home/bin/java" ]; then
+        ok "already in $home"
+    else
+        mkdir -p "$GRAALVM_CACHE"
+        file=$(graalvm_file_for "$arch")
+        tarball="$GRAALVM_CACHE/$file"
+        if [ ! -f "$tarball" ]; then
+            say "  downloading $file"
+            download "$GRAALVM_URL_BASE/$GRAALVM_RELEASE/$file" "$tarball.part" || die "the download failed: $GRAALVM_URL_BASE/$GRAALVM_RELEASE/$file"
+            mv "$tarball.part" "$tarball"
+        fi
+        sum=$(sha256sum "$tarball" | awk '{ print $1 }')
+        if [ "$sum" != "$(graalvm_sha_for "$arch")" ]; then
+            die "$tarball is not the GraalVM the config names: its checksum is $sum, the config says $(graalvm_sha_for "$arch").
+Delete it and run native-setup again; if it happens again, the config's checksum or file name is wrong."
+        fi
+        ok "checksum matches"
+        unpacking="$home.unpacking"
+        rm -rf "$unpacking" && mkdir -p "$unpacking"
+        tar -xzf "$tarball" -C "$unpacking" --strip-components=1 || die "could not unpack $tarball"
+        mv "$unpacking" "$home"
+        rm -f "$tarball"
+        ok "unpacked in $home"
+    fi
+    if [ "$BUILD_IN" = docker ]; then
+        say "Builder image for $arch"
+        if docker image inspect "$(builder_tag "$arch")" >/dev/null 2>&1; then
+            ok "already pulled"
+        else
+            docker pull --platform "$(docker_platform_for "$arch")" "$BUILDER_IMAGE" || die "could not pull $BUILDER_IMAGE for $arch"
+            docker tag "$BUILDER_IMAGE" "$(builder_tag "$arch")"
+            ok "pulled as $(builder_tag "$arch")"
+        fi
+    fi
+done
+
+if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+    say ""
+    say "Test images"
+    for arch in $arches; do
+        for image in $TEST_IMAGES; do
+            tag="mizzen-native-test:$(printf '%s' "${image%%@*}" | tr ':/' '--')-$arch"
+            if docker image inspect "$tag" >/dev/null 2>&1; then
+                ok "$tag"
+            else
+                docker pull -q --platform "$(docker_platform_for "$arch")" "$image" >/dev/null || die "could not pull $image for $arch"
+                docker tag "$image" "$tag"
+                ok "pulled $tag"
+            fi
+        done
+    done
+fi
+say ""
+say "Setup done."

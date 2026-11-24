@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# native-doctor [--conf FILE] [--arch ARCH]...
+#
+# Checks everything the native kit needs on this machine, for the project's config, and says what is there and what
+# is missing (why, and how to get it). Changes nothing: what to run first on a new machine.
+set -uo pipefail
+source "$(dirname "$0")/lib/common.sh"
+source "$(dirname "$0")/lib/args.sh"
+load_config "$CONF_FILE"
+arches=${ARCH_LIST:-$(machine_arch)}
+
+say "Machine"
+check_arch_name "$(machine_arch)" && ok "arch $(machine_arch)"
+check_bash
+check_downloader
+check_tool tar "native-setup unpacks GraalVM"
+check_tool sha256sum "native-setup checks GraalVM's download against the checksum in the config"
+check_memory
+check_disk "$GRAALVM_CACHE" 2 "GraalVM, unpacked"
+if [ "$(machine_arch)" = aarch64 ] && command -v getconf >/dev/null; then
+    ok "page size $(getconf PAGESIZE) bytes (a Raspberry Pi 5 uses 16384, a Pi 4 4096)"
+fi
+
+say ""
+say "Tools"
+for arch in $arches; do
+    check_arch_name "$arch" || continue
+    # GraalVM itself: for tracing here, and for building here with BUILD_IN=host; a docker build has its own
+    if [ "$arch" = "$(machine_arch)" ] || [ "$BUILD_IN" = host ]; then
+        check_graalvm "$arch"
+    fi
+    if [ "$BUILD_IN" = docker ]; then
+        check_docker
+        if command -v docker >/dev/null && docker info >/dev/null 2>&1; then
+            check_builder_image "$arch" yes
+            check_emulation "$arch"
+        fi
+    fi
+done
+
+say ""
+say "Project (${PROJECT_CONF:-no native.conf here})"
+check_project
+check_disk "$(project_path "$OUT_DIR")" 1 "the binaries"
+
+say ""
+say "Config (where each value came from)"
+for key in "${KIT_KEYS[@]}"; do
+    printf '  %-22s %-50s %s\n' "$key" "${!key:0:50}" "${KIT_ORIGIN[$key]}"
+done
+
+say ""
+if [ "$MISSING" -gt 0 ]; then
+    say "$MISSING thing(s) missing (above)."
+    exit 1
+fi
+say "Everything the kit needs is here."

@@ -1,0 +1,37 @@
+{
+  "resources": [
+    {
+      "glob": "mizzen/examples/sampledata/LoremIpsumLarge.txt"
+    },
+    {
+      "glob": "mizzen/examples/sampledata/earth-messenger.jpg"
+    },
+    {
+      "glob": "mizzen/examples/sampledata/images/earth-messenger.jpg"
+    },
+    {
+      "glob": "mizzen/examples/sampledata/images/ketch.gif"
+    },
+    {
+      "glob": "mizzen/examples/sampledata/images/rocket-launch.gif"
+    },
+    {
+      "glob": "mizzen/examples/sampledata/images/shapes.gif"
+    },
+    {
+      "glob": "mizzen/examples/sampledata/images/solar-system.gif"
+    },
+    {
+      "glob": "mizzen/examples/sampledata/ketch.gif"
+    },
+    {
+      "glob": "mizzen/examples/sampledata/rocket-launch.gif"
+    },
+    {
+      "glob": "mizzen/examples/sampledata/shapes.gif"
+    },
+    {
+      "glob": "mizzen/examples/sampledata/solar-system.gif"
+    }
+  ]
+}
