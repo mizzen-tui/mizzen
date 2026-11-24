@@ -68,7 +68,27 @@ public class MouseEventOrchestrator {
         appendApplicationMouseEventToClickable(rootComponent, null);
     }
 
+    /**
+     * Turns the terminal's mouse reporting on and listens for it: registerMouseHandler, then the mouse-mode codes
+     * written and flushed. It writes to the terminal, so it must run on the thread that writes to it (the event bus
+     * thread in a running app). TerminalApp's start-up does the two halves separately: see registerMouseHandler.
+     */
     public void enableMouseHandling() {
+        registerMouseHandler();
+        enableMouseMode(screen);
+        screen.refresh();
+    }
+
+    /**
+     * Listens for the terminal's mouse reports on the event bus, and writes nothing to the terminal. Does nothing if
+     * it is listening already.
+     * <p/>
+     * Separate from enableMouseHandling because of a race at start-up: TerminalApp writes the mouse-mode codes on the
+     * main thread before the event bus thread starts, and only then registers this. Writing the codes after the bus
+     * had started let the main thread and the bus thread use TerminalScreen's buffer at once
+     * (ConcurrentModificationException in a native build, where the bus starts without the JVM's delay).
+     */
+    public void registerMouseHandler() {
 
         if (mouseTrackingEventHandler != null) {
             return;
@@ -132,12 +152,6 @@ public class MouseEventOrchestrator {
                   }).setName("MouseEventOrchestrator:RAW:mouseTrackingEventHandler");
 
         eventBus.appendEventHandler( mouseTrackingEventHandler );
-        // add enable mouse control code to screen
-        
-        enableMouseMode(screen); 
-
-        // now flush to stdout
-        screen.refresh();
     }
     public static void enableMouseMode(TerminalScreen screen) {
     	InputParserManager.enableMouseTracking(screen);

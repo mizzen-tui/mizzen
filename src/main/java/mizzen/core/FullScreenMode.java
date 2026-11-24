@@ -102,15 +102,19 @@ public class FullScreenMode implements ScreenMode {
                 return;
             }
         }
-        InputParserManager.disableMouseTracking(screen);
-        screen.add(ControlCode.SHOW_CURSOR);
-        screen.refresh();
-        handBackTerminal(null);
-        try {
-            Stty.setCooked();
-        } catch (Exception e) {
-            // nothing more we can do at shutdown
-        }
+        // this hook runs on its own thread while the app's UI thread may still be drawing: the writes go to that
+        // thread (TerminalScreen's one-writer rule), or are made here if it doesn't answer in time
+        screen.runOnWritingThread(() -> {
+            InputParserManager.disableMouseTracking(screen);
+            screen.add(ControlCode.SHOW_CURSOR);
+            screen.refresh();
+            handBackTerminal(null);
+            try {
+                Stty.setCooked();
+            } catch (Exception e) {
+                // nothing more we can do at shutdown
+            }
+        }, 500);
     }
 
     // straight to the terminal, in order with everything else written

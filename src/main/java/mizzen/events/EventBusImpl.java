@@ -107,6 +107,9 @@ public class EventBusImpl implements EventHandlerContainer, EventBus {
     // The task used to consume enqueued events
     private Runnable consumerTask;
 
+    // the thread that handles the events: the app's UI thread, which alone writes to the terminal once the app runs
+    private final Thread thread;
+
     /* For autonumbering eventBus threads. */
     private static int threadInitNumber;
 
@@ -153,7 +156,16 @@ public class EventBusImpl implements EventHandlerContainer, EventBus {
             }
         };
 
-        new Thread(consumerTask, "EventBus-Thread-" + nextThreadNum()).start();
+        thread = new Thread(consumerTask, "EventBus-Thread-" + nextThreadNum());
+        thread.start();
+    }
+
+    /**
+     * Returns the thread that handles this bus's events. In a running app it is the UI thread: the only one that
+     * writes to the terminal (see TerminalScreen.setWritingThread).
+     */
+    public Thread getThread() {
+        return thread;
     }
     
     protected void handleEvent(TerminalEvent<?> te) {

@@ -20,6 +20,7 @@ import mizzen.events.keyboard.KeyInputEventHandler;
 import mizzen.events.keyboard.KeyStroke;
 import mizzen.events.focus.FocusManager;
 import mizzen.geom.Dimension;
+import mizzen.util.AwtHeadless;
 import mizzen.util.Logging;
 import mizzen.util.VeryBasicArgsHelper;
 
@@ -54,6 +55,10 @@ import mizzen.util.VeryBasicArgsHelper;
  *
  */
 public class TUIApp implements TUIAppInterface {
+
+    static {
+        AwtHeadless.ensure();       // AWT reads pictures here, never draws on a display: it must not look at DISPLAY
+    }
 
     // does the work: TerminalApp (owns the terminal), or EmbeddedApp (inside another TUIApp, see runEmbedded)
     private final TUIAppInterface app;

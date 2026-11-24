@@ -200,6 +200,7 @@ final class TerminalApp implements TUIAppInterface {
         if (started) {
             throw new IllegalStateException("You must only call setMainApplicationPanel() before calling setOnReadyStart() and before calling start()");
         }
+        applicationFocusManager = null;                 // one made for an earlier panel no longer applies
 
         // make sure size is not too large
         if ( ! this.getCanvas().asRectangle().contains(mainApplicationPanel)) {
@@ -471,11 +472,42 @@ final class TerminalApp implements TUIAppInterface {
     }
     
     
+    // The app's focus manager, once found or made: kept here, so asking for it again reads a field. It used to be looked
+    // up each time among the event bus's handlers, which are the bus thread's working list: start-up read them from
+    // the main thread while the bus thread changed them (ConcurrentModificationException, seen in native builds).
+    private volatile FocusManager applicationFocusManager;
+    private final Object makingTheFocusManager = new Object();      // so two threads asking at once make only one
+
+    /**
+     * Returns the app's focus manager: the main panel's (made and put on the event bus the first time it is asked
+     * for), or the one the app put on the bus itself. Safe from any thread.
+     */
     public FocusManager getApplicationFocusManager() {
         return getApplicationFocusManager(verifyFocusables);
     }
 
+    /**
+     * As getApplicationFocusManager(), checking the paths to the focusable components when it is made, if
+     * verifyFocusables.
+     */
     FocusManager getApplicationFocusManager(boolean verifyFocusables) {
+        FocusManager known = applicationFocusManager;
+        if (known != null) {
+            return known;
+        }
+        synchronized (makingTheFocusManager) {
+            if (applicationFocusManager == null) {
+                applicationFocusManager = findOrMakeApplicationFocusManager(verifyFocusables);
+            }
+            return applicationFocusManager;
+        }
+    }
+
+    /**
+     * Finds the app's focus manager on the event bus, or makes it from the main panel and puts it there. Called once,
+     * by getApplicationFocusManager.
+     */
+    private FocusManager findOrMakeApplicationFocusManager(boolean verifyFocusables) {
 
         if (TerminalApp.this.eventBus == null) {
             //throw new IllegalStateException("TUIApp.getApplicationFocusManager() ERROR!.  Cannot call getApplicationFocusManager() before the eventbus has been created!");
@@ -542,6 +574,13 @@ final class TerminalApp implements TUIAppInterface {
         try {
             startOnTheTerminal();
         } catch (RuntimeException e) {
+            // A start that failed part way must still end the program: the event bus (and the keyboard reader, which
+            // stops with it) would otherwise keep the JVM running with the terminal in raw mode, and the exception
+            // would end only the main thread. Stopped, the JVM ends, and the screen mode's shutdown hook gives the
+            // terminal back (mouse modes off, cursor shown, raw mode off).
+            if (eventBus != null) {
+                eventBus.stopConsuming();
+            }
             releaseTheTerminal(this);
             throw e;
         }
@@ -580,17 +619,32 @@ final class TerminalApp implements TUIAppInterface {
         // full screen, the terminal switches to its alternate screen
         screen.getScreenMode().takeOverTerminal(getCanvas());
 
+        // Every write this start-up makes on the main thread comes here, before the event bus thread can draw: from
+        // setWritingThread below, only that thread writes to the terminal. Keep it so. The mouse-mode codes used to be
+        // written after the bus had started, and the two threads then used TerminalScreen's queue at once
+        // (ConcurrentModificationException, seen in a native build, where the bus starts without the JVM's delay).
         screen.add(ControlCode.HIDE_CURSOR);
+        if (useMouse) {
+            MouseEventOrchestrator.enableMouseMode(screen);
+        } else {
+            MouseEventOrchestrator.disableAllMouseModes(screen);
+        }
         screen.refresh();
 
         if (this.eventBus == null) {
             makeEventBus();
         }
+        // from here the terminal is the event bus thread's: a write from another thread is reported (TerminalScreen)
+        if (eventBus instanceof EventBusImpl) {
+            final EventBus bus = eventBus;
+            screen.setWritingThread(((EventBusImpl) eventBus).getThread(),
+                                    (task) -> bus.appendEventHandler(new OnIdleEventEventHandler.OneTime(task)));
+        }
 
         mouseEventOchestrator = new MouseEventOrchestrator(screen, getCanvas(), eventBus);
 
         if (useMouse) {
-            mouseEventOchestrator.enableMouseHandling();
+            mouseEventOchestrator.registerMouseHandler();          // the codes went out above: this writes nothing
             if (rootPanelForMouseEvents == null) {
                 if (mainApplicationPanel != null && mainApplicationPanel instanceof Component) {
                     rootPanelForMouseEvents = (Component<?>)mainApplicationPanel;
@@ -601,8 +655,6 @@ final class TerminalApp implements TUIAppInterface {
                 mouseEventOchestrator.appendApplicationMouseEventToClickable(rootPanelForMouseEvents, null);
             }
 
-        } else {
-            mouseEventOchestrator.disableMouseHandling();
         }
 
         // first on the bus, so it works whatever has focus (a focused component may take every key)

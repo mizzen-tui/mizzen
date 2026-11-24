@@ -95,19 +95,23 @@ public class InlineScreenMode implements ScreenMode {
             }
             handedBack = true;
         }
-        InputParserManager.disableMouseTracking(screen);
-        screen.add(ControlCode.SHOW_CURSOR);
-        screen.refresh();                                                    // sends only what was queued: no redraw
-        // under the canvas: to its top line, down to its last, then onto a new line (which scrolls, at the bottom)
-        screen.getEmitter().clearLastTrackedLines(false);
-        if (canvas.getHeight() > 1) {
-            screen.getEmitter().outputRenderer(new ControlCode.CursorDown(canvas.getHeight() - 1));
-        }
-        screen.getEmitter().outputRenderer(new BaseTextControlCode("\r\n"));
-        try {
-            Stty.setCooked();
-        } catch (Exception e) {
-            // nothing more we can do at shutdown
-        }
+        // this hook runs on its own thread while the app's UI thread may still be drawing: the writes go to that
+        // thread (TerminalScreen's one-writer rule), or are made here if it doesn't answer in time
+        screen.runOnWritingThread(() -> {
+            InputParserManager.disableMouseTracking(screen);
+            screen.add(ControlCode.SHOW_CURSOR);
+            screen.refresh();                                                    // sends only what was queued: no redraw
+            // under the canvas: to its top line, down to its last, then onto a new line (which scrolls, at the bottom)
+            screen.getEmitter().clearLastTrackedLines(false);
+            if (canvas.getHeight() > 1) {
+                screen.getEmitter().outputRenderer(new ControlCode.CursorDown(canvas.getHeight() - 1));
+            }
+            screen.getEmitter().outputRenderer(new BaseTextControlCode("\r\n"));
+            try {
+                Stty.setCooked();
+            } catch (Exception e) {
+                // nothing more we can do at shutdown
+            }
+        }, 500);
     }
 }

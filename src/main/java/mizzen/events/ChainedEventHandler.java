@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
 
 import mizzen.components.HasName;
@@ -64,7 +65,12 @@ public class ChainedEventHandler implements EventHandler, EventHandlerContainer,
     
     private String name;
     
-    private List<ConditionalEventHandler> eventHandlers = new ArrayList<ConditionalEventHandler>();
+    // The live list: changed only by the thread that handles events, between events (adjustEventHandlerListIfNeeded);
+    // read by that thread for every event, and by any thread through the searches. Copy-on-write, so a reader on
+    // another thread walks a snapshot and never meets a change half made: reading it as a plain ArrayList from the main
+    // thread while the event thread applied pending handlers threw ConcurrentModificationException at start-up (seen in
+    // native builds). A change copies the array: a few dozen references, only when a handler is added or removed.
+    private final List<ConditionalEventHandler> eventHandlers = new CopyOnWriteArrayList<ConditionalEventHandler>();
 
     private Collection<ConditionalEventHandler> preppendList = new ArrayList<>();
     private Collection<ConditionalEventHandler> appendList = new ArrayList<>();
@@ -166,12 +172,11 @@ public class ChainedEventHandler implements EventHandler, EventHandlerContainer,
         
         notNull("prependEventHandler()", eventHandler);
         
-        if (!eventHandlers.contains(eventHandler)) {
-            synchronized (preppendList) {
-                if (!preppendList.contains(eventHandler)) {
-                    assertHandlerType(eventHandler);
-                    preppendList.add(eventHandler);
-                }
+        // queued: the event thread adds it between events, skipping one already in the live list
+        synchronized (preppendList) {
+            if (!preppendList.contains(eventHandler)) {
+                assertHandlerType(eventHandler);
+                preppendList.add(eventHandler);
             }
         }
         return this;
@@ -181,12 +186,11 @@ public class ChainedEventHandler implements EventHandler, EventHandlerContainer,
         
         notNull("appendEventHandler()", eventHandler);
         
-        if (!eventHandlers.contains(eventHandler)) {
-            synchronized (appendList) {
-                if (!appendList.contains(eventHandler)) {
-                    assertHandlerType(eventHandler);
-                    appendList.add(eventHandler);
-                }
+        // queued: the event thread adds it between events, skipping one already in the live list
+        synchronized (appendList) {
+            if (!appendList.contains(eventHandler)) {
+                assertHandlerType(eventHandler);
+                appendList.add(eventHandler);
             }
         }
         return this;
@@ -203,20 +207,12 @@ public class ChainedEventHandler implements EventHandler, EventHandlerContainer,
                 }
             }
         } else {
-            if (this.appendList.contains(eventHandler)) {
-                synchronized (appendList) {
-                    if (appendList.contains(eventHandler)) {
-                        appendList.remove(eventHandler);
-                    }
-                }
-            } else {
-                if ( this.preppendList.contains(eventHandler) ) {
-                    synchronized (preppendList) {
-                        if (preppendList.contains(eventHandler)) {
-                            preppendList.remove(eventHandler);
-                        }
-                    }
-                }
+            // not live yet: taken out of the queue it waits in (each looked at under its own lock)
+            synchronized (appendList) {
+                appendList.remove(eventHandler);
+            }
+            synchronized (preppendList) {
+                preppendList.remove(eventHandler);
             }
         }
         return this;
@@ -383,23 +379,26 @@ public class ChainedEventHandler implements EventHandler, EventHandlerContainer,
         return statsAsStr();
     }
 
+    /**
+     * Returns the first handler that eventHandlerTypeTester accepts, in the order events would reach them: those
+     * waiting to be put first, the live ones, then those waiting to be put last; null if none. Safe from any thread:
+     * the live list is read as a snapshot, and each waiting list under its own lock.
+     */
     public ConditionalEventHandler findFirstEventHandlerOfType(
             Predicate<ConditionalEventHandler> eventHandlerTypeTester) {
-        
-        ConditionalEventHandler found = preppendList.stream().filter(eventHandlerTypeTester).findFirst().orElse(null);
-        if (found != null) {
-            return found;
+        ConditionalEventHandler found;
+        synchronized (preppendList) {
+            found = preppendList.stream().filter(eventHandlerTypeTester).findFirst().orElse(null);
         }
-        found = eventHandlers.stream().filter(eventHandlerTypeTester).findFirst().orElse(null);
-        if (found != null) {
-            return found;
+        if (found == null) {
+            found = eventHandlers.stream().filter(eventHandlerTypeTester).findFirst().orElse(null);
         }
-        found = appendList.stream().filter(eventHandlerTypeTester).findFirst().orElse(null);
-        if (found != null) {
-            return found;
+        if (found == null) {
+            synchronized (appendList) {
+                found = appendList.stream().filter(eventHandlerTypeTester).findFirst().orElse(null);
+            }
         }
-        return null;
-
+        return found;
     }
     
     public static boolean TRACE_AND_LOG_EVENT_HANDLERS = false;     // true: logs every handler asked, for every event (huge logs)
