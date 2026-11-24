@@ -1,0 +1,1264 @@
+{
+  "reflection": [
+    {
+      "condition": {
+        "typeReached": "javax.imageio.ImageIO"
+      },
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "acceptPixels",
+          "parameterTypes": [
+            "int",
+            "boolean"
+          ]
+        },
+        {
+          "name": "passComplete",
+          "parameterTypes": []
+        },
+        {
+          "name": "passStarted",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "pushBack",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "readInputData",
+          "parameterTypes": [
+            "byte[]",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "setImageData",
+          "parameterTypes": [
+            "int",
+            "int",
+            "int",
+            "int",
+            "int",
+            "byte[]"
+          ]
+        },
+        {
+          "name": "skipInputBytes",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "skipPastImage",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "warningOccurred",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "warningWithMessage",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ],
+      "type": "com.sun.imageio.plugins.jpeg.JPEGImageReader"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "fields": [
+        {
+          "name": "extraAlpha"
+        },
+        {
+          "name": "rule"
+        }
+      ],
+      "jniAccessible": true,
+      "type": "java.awt.AlphaComposite"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "getRGB",
+          "parameterTypes": []
+        }
+      ],
+      "type": "java.awt.Color"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "isHeadless",
+          "parameterTypes": []
+        }
+      ],
+      "type": "java.awt.GraphicsEnvironment"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "fields": [
+        {
+          "name": "m00"
+        },
+        {
+          "name": "m01"
+        },
+        {
+          "name": "m02"
+        },
+        {
+          "name": "m10"
+        },
+        {
+          "name": "m11"
+        },
+        {
+          "name": "m12"
+        }
+      ],
+      "jniAccessible": true,
+      "type": "java.awt.geom.AffineTransform"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "fields": [
+        {
+          "name": "numTypes"
+        },
+        {
+          "name": "pointTypes"
+        },
+        {
+          "name": "windingRule"
+        }
+      ],
+      "jniAccessible": true,
+      "type": "java.awt.geom.Path2D"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "fields": [
+        {
+          "name": "floatCoords"
+        }
+      ],
+      "jniAccessible": true,
+      "type": "java.awt.geom.Path2D$Float"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "fields": [
+        {
+          "name": "colorModel"
+        },
+        {
+          "name": "imageType"
+        },
+        {
+          "name": "raster"
+        }
+      ],
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "getRGB",
+          "parameterTypes": [
+            "int",
+            "int",
+            "int",
+            "int",
+            "int[]",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "setRGB",
+          "parameterTypes": [
+            "int",
+            "int",
+            "int",
+            "int",
+            "int[]",
+            "int",
+            "int"
+          ]
+        }
+      ],
+      "type": "java.awt.image.BufferedImage"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "fields": [
+        {
+          "name": "colorSpace"
+        },
+        {
+          "name": "colorSpaceType"
+        },
+        {
+          "name": "isAlphaPremultiplied"
+        },
+        {
+          "name": "is_sRGB"
+        },
+        {
+          "name": "nBits"
+        },
+        {
+          "name": "numComponents"
+        },
+        {
+          "name": "supportsAlpha"
+        },
+        {
+          "name": "transparency"
+        }
+      ],
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "getRGBdefault",
+          "parameterTypes": []
+        }
+      ],
+      "type": "java.awt.image.ColorModel"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "fields": [
+        {
+          "name": "allgrayopaque"
+        },
+        {
+          "name": "colorData"
+        },
+        {
+          "name": "map_size"
+        },
+        {
+          "name": "rgb"
+        },
+        {
+          "name": "transparent_index"
+        }
+      ],
+      "jniAccessible": true,
+      "type": "java.awt.image.IndexColorModel"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "fields": [
+        {
+          "name": "dataBuffer"
+        },
+        {
+          "name": "height"
+        },
+        {
+          "name": "minX"
+        },
+        {
+          "name": "minY"
+        },
+        {
+          "name": "numBands"
+        },
+        {
+          "name": "numDataElements"
+        },
+        {
+          "name": "sampleModel"
+        },
+        {
+          "name": "sampleModelTranslateX"
+        },
+        {
+          "name": "sampleModelTranslateY"
+        },
+        {
+          "name": "width"
+        }
+      ],
+      "jniAccessible": true,
+      "type": "java.awt.image.Raster"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "fields": [
+        {
+          "name": "height"
+        },
+        {
+          "name": "width"
+        }
+      ],
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "getPixels",
+          "parameterTypes": [
+            "int",
+            "int",
+            "int",
+            "int",
+            "int[]",
+            "java.awt.image.DataBuffer"
+          ]
+        },
+        {
+          "name": "setPixels",
+          "parameterTypes": [
+            "int",
+            "int",
+            "int",
+            "int",
+            "int[]",
+            "java.awt.image.DataBuffer"
+          ]
+        }
+      ],
+      "type": "java.awt.image.SampleModel"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "fields": [
+        {
+          "name": "bitMasks"
+        },
+        {
+          "name": "bitOffsets"
+        },
+        {
+          "name": "bitSizes"
+        },
+        {
+          "name": "maxBitSize"
+        }
+      ],
+      "jniAccessible": true,
+      "type": "java.awt.image.SinglePixelPackedSampleModel"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "getBoolean",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ],
+      "type": "java.lang.Boolean"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "load",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ],
+      "type": "java.lang.System"
+    },
+    {
+      "condition": {
+        "typeReached": "javax.imageio.ImageIO"
+      },
+      "fields": [
+        {
+          "name": "lengths"
+        },
+        {
+          "name": "values"
+        }
+      ],
+      "jniAccessible": true,
+      "type": "javax.imageio.plugins.jpeg.JPEGHuffmanTable"
+    },
+    {
+      "condition": {
+        "typeReached": "javax.imageio.ImageIO"
+      },
+      "fields": [
+        {
+          "name": "qTable"
+        }
+      ],
+      "jniAccessible": true,
+      "type": "javax.imageio.plugins.jpeg.JPEGQTable"
+    },
+    {
+      "condition": {
+        "typeReached": "javax.imageio.ImageIO"
+      },
+      "type": "javax.imageio.spi.ImageReaderSpi"
+    },
+    {
+      "condition": {
+        "typeReached": "javax.imageio.ImageIO"
+      },
+      "methods": [
+        {
+          "name": "getFormatNames",
+          "parameterTypes": []
+        }
+      ],
+      "type": "javax.imageio.spi.ImageReaderWriterSpi"
+    },
+    {
+      "condition": {
+        "typeReached": "javax.imageio.ImageIO"
+      },
+      "type": "javax.imageio.spi.ImageWriterSpi"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "fields": [
+        {
+          "name": "INTVAL_STROKE_PURE"
+        }
+      ],
+      "jniAccessible": true,
+      "type": "sun.awt.SunHints"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "fields": [
+        {
+          "name": "pData"
+        }
+      ],
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long"
+          ]
+        }
+      ],
+      "type": "sun.awt.image.BufImgSurfaceData$ICMColorData"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "fields": [
+        {
+          "name": "data"
+        },
+        {
+          "name": "dataOffsets"
+        },
+        {
+          "name": "pixelStride"
+        },
+        {
+          "name": "scanlineStride"
+        },
+        {
+          "name": "type"
+        }
+      ],
+      "jniAccessible": true,
+      "type": "sun.awt.image.ByteComponentRaster"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "fields": [
+        {
+          "name": "data"
+        },
+        {
+          "name": "dataOffsets"
+        },
+        {
+          "name": "pixelStride"
+        },
+        {
+          "name": "scanlineStride"
+        },
+        {
+          "name": "type"
+        }
+      ],
+      "jniAccessible": true,
+      "type": "sun.awt.image.IntegerComponentRaster"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "addRecord",
+          "parameterTypes": [
+            "java.lang.Object",
+            "long",
+            "long"
+          ]
+        }
+      ],
+      "type": "sun.java2d.Disposer"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "jniAccessible": true,
+      "type": "sun.java2d.InvalidPipeException"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "jniAccessible": true,
+      "type": "sun.java2d.NullSurfaceData"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "fields": [
+        {
+          "name": "clipRegion"
+        },
+        {
+          "name": "composite"
+        },
+        {
+          "name": "eargb"
+        },
+        {
+          "name": "lcdTextContrast"
+        },
+        {
+          "name": "pixel"
+        },
+        {
+          "name": "strokeHint"
+        }
+      ],
+      "jniAccessible": true,
+      "type": "sun.java2d.SunGraphics2D"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "fields": [
+        {
+          "name": "pData"
+        },
+        {
+          "name": "valid"
+        }
+      ],
+      "jniAccessible": true,
+      "type": "sun.java2d.SurfaceData"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "sun.java2d.loops.SurfaceType",
+            "sun.java2d.loops.CompositeType",
+            "sun.java2d.loops.SurfaceType"
+          ]
+        }
+      ],
+      "type": "sun.java2d.loops.Blit"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "sun.java2d.loops.SurfaceType",
+            "sun.java2d.loops.CompositeType",
+            "sun.java2d.loops.SurfaceType"
+          ]
+        }
+      ],
+      "type": "sun.java2d.loops.BlitBg"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "fields": [
+        {
+          "name": "AnyAlpha"
+        },
+        {
+          "name": "Src"
+        },
+        {
+          "name": "SrcNoEa"
+        },
+        {
+          "name": "SrcOver"
+        },
+        {
+          "name": "SrcOverNoEa"
+        },
+        {
+          "name": "Xor"
+        }
+      ],
+      "jniAccessible": true,
+      "type": "sun.java2d.loops.CompositeType"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "sun.java2d.loops.SurfaceType",
+            "sun.java2d.loops.CompositeType",
+            "sun.java2d.loops.SurfaceType"
+          ]
+        }
+      ],
+      "type": "sun.java2d.loops.DrawGlyphList"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "sun.java2d.loops.SurfaceType",
+            "sun.java2d.loops.CompositeType",
+            "sun.java2d.loops.SurfaceType"
+          ]
+        }
+      ],
+      "type": "sun.java2d.loops.DrawGlyphListAA"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "sun.java2d.loops.SurfaceType",
+            "sun.java2d.loops.CompositeType",
+            "sun.java2d.loops.SurfaceType"
+          ]
+        }
+      ],
+      "type": "sun.java2d.loops.DrawGlyphListLCD"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "sun.java2d.loops.SurfaceType",
+            "sun.java2d.loops.CompositeType",
+            "sun.java2d.loops.SurfaceType"
+          ]
+        }
+      ],
+      "type": "sun.java2d.loops.DrawLine"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "sun.java2d.loops.SurfaceType",
+            "sun.java2d.loops.CompositeType",
+            "sun.java2d.loops.SurfaceType"
+          ]
+        }
+      ],
+      "type": "sun.java2d.loops.DrawParallelogram"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "sun.java2d.loops.SurfaceType",
+            "sun.java2d.loops.CompositeType",
+            "sun.java2d.loops.SurfaceType"
+          ]
+        }
+      ],
+      "type": "sun.java2d.loops.DrawPath"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "sun.java2d.loops.SurfaceType",
+            "sun.java2d.loops.CompositeType",
+            "sun.java2d.loops.SurfaceType"
+          ]
+        }
+      ],
+      "type": "sun.java2d.loops.DrawPolygons"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "sun.java2d.loops.SurfaceType",
+            "sun.java2d.loops.CompositeType",
+            "sun.java2d.loops.SurfaceType"
+          ]
+        }
+      ],
+      "type": "sun.java2d.loops.DrawRect"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "sun.java2d.loops.SurfaceType",
+            "sun.java2d.loops.CompositeType",
+            "sun.java2d.loops.SurfaceType"
+          ]
+        }
+      ],
+      "type": "sun.java2d.loops.FillParallelogram"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "sun.java2d.loops.SurfaceType",
+            "sun.java2d.loops.CompositeType",
+            "sun.java2d.loops.SurfaceType"
+          ]
+        }
+      ],
+      "type": "sun.java2d.loops.FillPath"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "sun.java2d.loops.SurfaceType",
+            "sun.java2d.loops.CompositeType",
+            "sun.java2d.loops.SurfaceType"
+          ]
+        }
+      ],
+      "type": "sun.java2d.loops.FillRect"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "sun.java2d.loops.SurfaceType",
+            "sun.java2d.loops.CompositeType",
+            "sun.java2d.loops.SurfaceType"
+          ]
+        }
+      ],
+      "type": "sun.java2d.loops.FillSpans"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "fields": [
+        {
+          "name": "pNativePrim"
+        }
+      ],
+      "jniAccessible": true,
+      "type": "sun.java2d.loops.GraphicsPrimitive"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "register",
+          "parameterTypes": [
+            "sun.java2d.loops.GraphicsPrimitive[]"
+          ]
+        }
+      ],
+      "type": "sun.java2d.loops.GraphicsPrimitiveMgr"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "type": "sun.java2d.loops.GraphicsPrimitive[]"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "sun.java2d.loops.SurfaceType",
+            "sun.java2d.loops.CompositeType",
+            "sun.java2d.loops.SurfaceType"
+          ]
+        }
+      ],
+      "type": "sun.java2d.loops.MaskBlit"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "sun.java2d.loops.SurfaceType",
+            "sun.java2d.loops.CompositeType",
+            "sun.java2d.loops.SurfaceType"
+          ]
+        }
+      ],
+      "type": "sun.java2d.loops.MaskFill"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "sun.java2d.loops.SurfaceType",
+            "sun.java2d.loops.CompositeType",
+            "sun.java2d.loops.SurfaceType"
+          ]
+        }
+      ],
+      "type": "sun.java2d.loops.ScaledBlit"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "fields": [
+        {
+          "name": "Any3Byte"
+        },
+        {
+          "name": "Any4Byte"
+        },
+        {
+          "name": "AnyByte"
+        },
+        {
+          "name": "AnyColor"
+        },
+        {
+          "name": "AnyInt"
+        },
+        {
+          "name": "AnyShort"
+        },
+        {
+          "name": "ByteBinary1Bit"
+        },
+        {
+          "name": "ByteBinary2Bit"
+        },
+        {
+          "name": "ByteBinary4Bit"
+        },
+        {
+          "name": "ByteGray"
+        },
+        {
+          "name": "ByteIndexed"
+        },
+        {
+          "name": "ByteIndexedBm"
+        },
+        {
+          "name": "FourByteAbgr"
+        },
+        {
+          "name": "FourByteAbgrPre"
+        },
+        {
+          "name": "Index12Gray"
+        },
+        {
+          "name": "Index8Gray"
+        },
+        {
+          "name": "IntArgb"
+        },
+        {
+          "name": "IntArgbBm"
+        },
+        {
+          "name": "IntArgbPre"
+        },
+        {
+          "name": "IntBgr"
+        },
+        {
+          "name": "IntRgb"
+        },
+        {
+          "name": "IntRgbx"
+        },
+        {
+          "name": "OpaqueColor"
+        },
+        {
+          "name": "ThreeByteBgr"
+        },
+        {
+          "name": "Ushort4444Argb"
+        },
+        {
+          "name": "Ushort555Rgb"
+        },
+        {
+          "name": "Ushort555Rgbx"
+        },
+        {
+          "name": "Ushort565Rgb"
+        },
+        {
+          "name": "UshortGray"
+        },
+        {
+          "name": "UshortIndexed"
+        }
+      ],
+      "jniAccessible": true,
+      "type": "sun.java2d.loops.SurfaceType"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "sun.java2d.loops.SurfaceType",
+            "sun.java2d.loops.CompositeType",
+            "sun.java2d.loops.SurfaceType"
+          ]
+        }
+      ],
+      "type": "sun.java2d.loops.TransformHelper"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "fields": [
+        {
+          "name": "alphaMask"
+        },
+        {
+          "name": "xorColor"
+        },
+        {
+          "name": "xorPixel"
+        }
+      ],
+      "jniAccessible": true,
+      "type": "sun.java2d.loops.XORComposite"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ],
+      "type": "sun.java2d.marlin.DMarlinRenderingEngine"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "fields": [
+        {
+          "name": "bands"
+        },
+        {
+          "name": "endIndex"
+        },
+        {
+          "name": "hix"
+        },
+        {
+          "name": "hiy"
+        },
+        {
+          "name": "lox"
+        },
+        {
+          "name": "loy"
+        }
+      ],
+      "jniAccessible": true,
+      "type": "sun.java2d.pipe.Region"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "fields": [
+        {
+          "name": "curIndex"
+        },
+        {
+          "name": "numXbands"
+        },
+        {
+          "name": "region"
+        }
+      ],
+      "jniAccessible": true,
+      "type": "sun.java2d.pipe.RegionIterator"
+    },
+    {
+      "condition": {
+        "typeReached": "mizzen.events.resize.TerminalResizeDetection"
+      },
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "handle",
+          "parameterTypes": [
+            "sun.misc.Signal",
+            "sun.misc.SignalHandler"
+          ]
+        }
+      ],
+      "type": "sun.misc.Signal"
+    },
+    {
+      "condition": {
+        "typeReached": "mizzen.events.resize.TerminalResizeDetection"
+      },
+      "type": "sun.misc.SignalHandler"
+    },
+    {
+      "condition": {
+        "typeReached": "mizzen.events.resize.TerminalResizeDetection"
+      },
+      "type": {
+        "proxy": [
+          "sun.misc.SignalHandler"
+        ]
+      }
+    }
+  ],
+  "resources": [
+    {
+      "condition": {
+        "typeReached": "javax.imageio.ImageIO"
+      },
+      "glob": "META-INF/services/javax.imageio.spi.ImageInputStreamSpi"
+    },
+    {
+      "condition": {
+        "typeReached": "javax.imageio.ImageIO"
+      },
+      "glob": "META-INF/services/javax.imageio.spi.ImageOutputStreamSpi"
+    },
+    {
+      "condition": {
+        "typeReached": "javax.imageio.ImageIO"
+      },
+      "glob": "META-INF/services/javax.imageio.spi.ImageReaderSpi"
+    },
+    {
+      "condition": {
+        "typeReached": "javax.imageio.ImageIO"
+      },
+      "glob": "META-INF/services/javax.imageio.spi.ImageTranscoderSpi"
+    },
+    {
+      "condition": {
+        "typeReached": "javax.imageio.ImageIO"
+      },
+      "glob": "META-INF/services/javax.imageio.spi.ImageWriterSpi"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "glob": "sun/awt/resources/awt_en.properties",
+      "module": "java.desktop"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "glob": "sun/awt/resources/awt_en_CA.properties",
+      "module": "java.desktop"
+    },
+    {
+      "bundle": "sun.awt.resources.awt",
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      }
+    }
+  ]
+}
