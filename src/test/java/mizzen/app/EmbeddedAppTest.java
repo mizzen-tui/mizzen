@@ -194,6 +194,21 @@ public class EmbeddedAppTest extends TestCase {
         assertNotNull("not embedding any more", new TUIApp().terminal());
     }
 
+    /**
+     * a wrong Mizzen argument in an embedded app goes to the host as the exception: an app on its own exits on it,
+     * but the process here is the host's
+     */
+    public void testAWrongArgumentGoesToTheHost() {
+        try {
+            TUIApp.runEmbedded(host, slot, () -> new TUIApp(new String[] { "theme=Nope" }).setDefaultMainApplicationPanel().start());
+            fail("expected the wrong theme to fail");
+        } catch (MizzenBadArgumentException expected) {
+            assertTrue(expected.getMessage(), expected.getMessage().contains("Nope"));
+        }
+        assertTrue(slot.getAddedChildren().isEmpty());
+        assertNotNull("not embedding any more", new TUIApp().terminal());
+    }
+
     public void testLaunchCodeMustMakeAndStartOneTUIApp() {
         assertFails("made no TUIApp", () -> {});
         assertFails("did not start", () -> new TUIApp().setDefaultMainApplicationPanel());

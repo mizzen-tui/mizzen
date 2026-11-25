@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import mizzen.app.MizzenBadArgumentException;
 import mizzen.app.TUIApp;
 import mizzen.components.BlockChars;
 import mizzen.components.Component;
@@ -987,7 +988,8 @@ public final class Theme implements HasName<Theme> {
 
     /**
      * The theme named by theme=NAME among a program's arguments (case aside, see named); null: none given.
-     * Other arguments are left alone. Fails, listing the names there are, if no theme has that name.
+     * Other arguments are left alone. Fails, listing the names there are, if no theme has that name: with a
+     * MizzenBadArgumentException, the user's mistake, which TUIApp reports in one line rather than a stack trace.
      * <pre>
      *     java ... mizzen.examples.EmbeddedAppTest theme=Dark
      *     java ... mizzen.examples.EmbeddedAppTest "theme=Retro Phosphor Rounded"
@@ -1002,7 +1004,7 @@ public final class Theme implements HasName<Theme> {
                 String name = arg.substring(6);
                 Theme theme = named(name);
                 if (theme == null) {
-                    throw new IllegalArgumentException("no theme named '" + name + "' - there are " + all()
+                    throw new MizzenBadArgumentException("no theme named '" + name + "' - there are " + all()
                             + ", each also with Rounded or Traditional after it, e.g. theme=\"Dark Rounded\"");
                 }
                 return theme;

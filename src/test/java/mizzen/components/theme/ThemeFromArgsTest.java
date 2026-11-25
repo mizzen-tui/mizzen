@@ -1,6 +1,7 @@
 package mizzen.components.theme;
 
 import junit.framework.TestCase;
+import mizzen.app.MizzenBadArgumentException;
 
 /**
  * Tests choosing a theme by name, as on the command line: theme=NAME among a program's arguments (TUIApp passes
@@ -24,7 +25,7 @@ public class ThemeFromArgsTest extends TestCase {
         try {
             Theme.fromArgs(new String[] { "theme=Pink" });
             fail("no theme Pink");
-        } catch (IllegalArgumentException expected) {
+        } catch (MizzenBadArgumentException expected) {       // the user's mistake: TUIApp reports it in one line
             assertTrue(expected.getMessage(), expected.getMessage().contains("Pink") && expected.getMessage().contains("Dark"));
         }
     }

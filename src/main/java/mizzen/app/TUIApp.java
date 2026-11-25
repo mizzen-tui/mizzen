@@ -204,13 +204,28 @@ public class TUIApp implements TUIAppInterface {
      *
      *     java -cp mizzen.jar mizzen.examples.EmbeddedAppTest theme=Dark LoggingEnabled true
      * </pre>
-     * Fails, listing the names there are, if no theme has that name. Arguments it doesn't know are left for the app.
+     * Arguments it doesn't know are left for the app.
+     * <p/>
+     * A wrong one (theme=Nope) is the user's mistake: its message goes to stderr in one line, and the program exits
+     * with 2, as command-line programs do on bad usage. A developer's mistake still fails with its stack trace. An app
+     * running inside another (runEmbedded) doesn't exit: the exception goes to the host, whose process it is.
+     * <p/>
+     * Mizzen's own arguments are read before the terminal side is set up, because setting it up writes to the
+     * terminal: a wrong argument must stop the program before anything is written.
      */
     @Override
     public TUIApp initFromArgs(String[] args) {
+        try {
+            Theme.setDefaultFromArgs(args);
+            Logging.setEnabledFromArgs(args);
+        } catch (MizzenBadArgumentException wrong) {
+            if (!(app instanceof TerminalApp)) {
+                throw wrong;
+            }
+            System.err.println(wrong.getMessage());
+            System.exit(2);
+        }
         app.initFromArgs(args);
-        Theme.setDefaultFromArgs(args);
-        Logging.setEnabledFromArgs(args);
         return this;
     }
 
