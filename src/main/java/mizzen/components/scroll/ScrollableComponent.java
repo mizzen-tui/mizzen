@@ -416,7 +416,7 @@ public class ScrollableComponent  extends ComponentWithFocus<Composite, Scrollab
         layOutFooter();                                  // a footer part grew or shrank (e.g. search)
     }
 
-    private final List<Button> scrollButtons = new ArrayList<Button>();       // in SCROLL_ACTIONS order
+    private final List<Button> scrollButtons = new ArrayList<Button>();       // in SCROLL_ACTIONS order, those with a label
     private final List<Component<?>> addedFooterParts = new ArrayList<Component<?>>();   // by addFooterComponent (e.g. search)
     /** dropped in pairs when the bottom line is short of room: « », then PgUp PgDn, then ^ v */
     private static final int[][] SCROLL_BUTTONS_DROP_ORDER = { { 4, 5 }, { 2, 3 }, { 0, 1 } };
@@ -529,6 +529,9 @@ public class ScrollableComponent  extends ComponentWithFocus<Composite, Scrollab
         // or with focus on the pane itself, and don't move focus)
         footerControls.focus().skippedByTab();
         for (ScrollAction action : SCROLL_ACTIONS) {
+            if (action.label == null) {
+                continue;                               // a key only: Home and End have no button
+            }
             scrollButtons.add(footerControls.addButton(action.label, null, (te) -> emitViewOffsetChangedOnOperation(te, () -> action.scroll.accept(this))));
         }
 
@@ -551,8 +554,8 @@ public class ScrollableComponent  extends ComponentWithFocus<Composite, Scrollab
     }
 
     /**
-     * The scroll actions: each is a footer button (for the mouse) and a key (for the keyboard) -
-     * add one here and both appear.
+     * The scroll actions: each is a key (for the keyboard) and, when it has a label, a footer button (for the mouse) -
+     * add one here and both appear. Home and End are keys only, as in a pager: the footer has no room to spare.
      */
     private static final ScrollAction[] SCROLL_ACTIONS = {
         new ScrollAction("^",    Keys.UP_KEYSTROKE,    (pane) -> pane.up(1)),
@@ -561,10 +564,12 @@ public class ScrollableComponent  extends ComponentWithFocus<Composite, Scrollab
         new ScrollAction("PgDn", Keys.PGDN_KEYSTROKE,  ScrollableComponent::pagedown),
         new ScrollAction("«",    Keys.LEFT_KEYSTROKE,  (pane) -> pane.left(1)),
         new ScrollAction("»",    Keys.RIGHT_KEYSTROKE, (pane) -> pane.right(1)),
+        new ScrollAction(null,   Keys.HOME_KEYSTROKE,  (pane) -> pane.up(pane.getOffsetIntoSource().getRow())),
+        new ScrollAction(null,   Keys.END_KEYSTROKE,   (pane) -> pane.down(Math.max(0, pane.lastTopRow() - pane.getOffsetIntoSource().getRow()))),
     };
 
     private static final class ScrollAction {
-        final String label;
+        final String label;                             // the footer button's; null: a key only
         final KeyStroke key;
         final Consumer<ScrollableComponent> scroll;
 
