@@ -1,5 +1,7 @@
 package mizzen.app;
 
+import java.io.FileInputStream;
+import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -45,6 +47,7 @@ import mizzen.geom.CanResize;
 import mizzen.geom.Dimension;
 import mizzen.geom.position.Position;
 import mizzen.util.ElapsedTime;
+import mizzen.util.Stty;
 
 /**
  * TUIApp's work when it owns the terminal: raw mode, the canvas, the screen, the event bus, mouse,
@@ -91,13 +94,25 @@ final class TerminalApp implements TUIAppInterface {
     // (also before start, so settings such as setInitialFocus can be given to it) and filled at start.
     private DefaultFocusManager builtRootFocusManager;
     
-    Function<EventBus, InputEventsProducer> inputEventsProducerBuilder = (eventBus)-> {
+    // reads what the terminal sends from stdin: the usual case. Named, so appReadsStdin can tell it from an app's own
+    private static final Function<EventBus, InputEventsProducer> FROM_STDIN = (eventBus)-> {
         try {
             return new InputEventsProducer(eventBus);
         } catch (UnsupportedEncodingException e) {
             throw new RuntimeException(e);
         }
     };
+
+    // reads what the terminal sends from /dev/tty: for an app whose stdin is its data (appReadsStdin)
+    private static final Function<EventBus, InputEventsProducer> FROM_TTY = (eventBus)-> {
+        try {
+            return InputEventsProducer.fromTty(eventBus);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    };
+
+    Function<EventBus, InputEventsProducer> inputEventsProducerBuilder = FROM_STDIN;
 
     boolean useMouse = true;
 
@@ -113,6 +128,59 @@ final class TerminalApp implements TUIAppInterface {
 
     TerminalApp(TUIApp owner) {
         this.owner = owner;
+    }
+
+    /**
+     * This app reads its own stdin: what the terminal sends is read from /dev/tty, and raw mode is set and restored
+     * there (see TUIApp.appReadsStdin). Before start only; fails, saying why and how to fix it, after start, with an
+     * InputEventsProducer of the app's own, or when there is no terminal to read.
+     */
+    void appReadsStdin() {
+        if (started) {
+            throw new IllegalStateException(String.join("\n",
+                "appReadsStdin() was called after start().",
+                "",
+                "  start() has already set up the terminal: it is reading the terminal's input (keys, mouse, the",
+                "  terminal's replies) from stdin, and set raw mode by it. Changing where that input comes from now",
+                "  would leave the app reading the wrong one.",
+                "",
+                "  To fix it, call appReadsStdin() where the TUIApp is made, before start():",
+                "      new TUIApp(args)",
+                "              .appReadsStdin()",
+                "              .setOnReadyStart((tApp) -> { ... })",
+                "              .start();"));
+        }
+        if (inputEventsProducerBuilder != FROM_STDIN && inputEventsProducerBuilder != FROM_TTY) {
+            throw new IllegalStateException(String.join("\n",
+                "appReadsStdin() can't be used with your own InputEventsProducer.",
+                "",
+                "  This TUIApp was made with TUIApp(inputEventsProducerBuilder, ...), so it reads the terminal's input",
+                "  (keys, mouse, the terminal's replies) through the InputEventsProducer your builder makes.",
+                "",
+                "  appReadsStdin() says stdin is this app's data (cat notes.md | app). For that, Mizzen must make the",
+                "  InputEventsProducer itself, reading from /dev/tty instead of stdin - which would replace yours.",
+                "  Rather than drop your builder without telling you, it stops here.",
+                "",
+                "  To fix it, keep one of the two:",
+                "    - use new TUIApp(args).appReadsStdin(): Mizzen reads the terminal from /dev/tty;",
+                "    - or keep your builder, drop appReadsStdin(), and have your builder make",
+                "          InputEventsProducer.fromTty(eventBus)",
+                "      and call Stty.terminalIsTty() before start(), so raw mode is set and restored on /dev/tty."));
+        }
+        try {
+            new FileInputStream(InputEventsProducer.TTY).close();
+        } catch (IOException none) {
+            throw new IllegalStateException(String.join("\n",
+                "appReadsStdin(): there is no terminal to read (" + InputEventsProducer.TTY + ": " + none.getMessage() + ").",
+                "",
+                "  appReadsStdin() reads the terminal's input (keys, mouse) from " + InputEventsProducer.TTY + ", the terminal",
+                "  this program runs in, because stdin is the app's data. This program has none: it was started",
+                "  without a terminal - from cron, a service, or docker run without -t.",
+                "",
+                "  To fix it, run the program in a terminal (for docker: docker run -it)."), none);
+        }
+        Stty.terminalIsTty();
+        inputEventsProducerBuilder = FROM_TTY;
     }
 
     public TerminalApp initFromArgs(String[] args) {

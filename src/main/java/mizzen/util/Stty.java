@@ -31,6 +31,27 @@ public class Stty {
 
     private static Boolean stdinIsTerminal;
 
+    // set by TUIApp.appReadsStdin: stdin is the app's data, so it says nothing about who owns the terminal
+    private static volatile boolean terminalIsTty;
+
+    /**
+     * The terminal is /dev/tty, whatever stdin is: raw and cooked mode are set there and restored at the end, even
+     * though stdin is not a terminal. For an app that reads its own stdin (cat notes.md | mdread), which
+     * TUIApp.appReadsStdin sets up; without it, a stdin that is not a terminal means this program is another's
+     * child (see stdinIsTerminal) and the terminal is left alone.
+     */
+    public static void terminalIsTty() {
+        terminalIsTty = true;
+    }
+
+    /**
+     * Returns whether this program sets the terminal's modes: when its stdin is the terminal, or when the app said
+     * its stdin is data (terminalIsTty). Not when it is another program's child, its stdin a pipe from the parent.
+     */
+    private static boolean ownsTheTerminal() {
+        return terminalIsTty || stdinIsTerminal();
+    }
+
     /**
      * Is this program's input a terminal? Not when it runs as a child of another program with its
      * input piped - e.g. inside a StdoutViewer. Then raw / cooked mode is left alone: the terminal
@@ -49,7 +70,7 @@ public class Stty {
     }
 
     public static void setRaw() throws Exception {
-        if (!stdinIsTerminal()) {
+        if (!ownsTheTerminal()) {
             return;
         }
         /*
@@ -68,7 +89,7 @@ public class Stty {
     }
 
     public static void setCooked() throws Exception {
-        if (!stdinIsTerminal()) {
+        if (!ownsTheTerminal()) {
             return;
         }
         ExecUtil.executeWithShell("stty sane cooked " + (OSType.isCYGWIN() ? "" : "< /dev/tty"));

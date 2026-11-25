@@ -209,6 +209,13 @@ public class EmbeddedAppTest extends TestCase {
         assertNotNull("not embedding any more", new TUIApp().terminal());
     }
 
+    /** appReadsStdin in an embedded app does nothing: it reads no input of its own, the host's events reach it */
+    public void testAppReadsStdinDoesNothingWhenEmbedded() {
+        Embedding embedding = TUIApp.runEmbedded(host, slot, () -> new TUIApp().appReadsStdin().setDefaultMainApplicationPanel().start());
+        assertEquals(1, slot.getAddedChildren().size());
+        embedding.close();
+    }
+
     public void testLaunchCodeMustMakeAndStartOneTUIApp() {
         assertFails("made no TUIApp", () -> {});
         assertFails("did not start", () -> new TUIApp().setDefaultMainApplicationPanel());

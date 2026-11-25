@@ -85,6 +85,23 @@ public class InputEventsProducer implements Runnable {
         this(null, eventBus);
     }
 
+    /**
+     * Reads what the terminal sends (keys, mouse, its replies) from /dev/tty rather than stdin, in raw mode: for an
+     * app whose stdin is its own data (cat notes.md | mdread), set up by TUIApp.appReadsStdin. /dev/tty is the
+     * terminal the program runs in, whatever its stdin is, as less and fzf read it.
+     * <pre>
+     *     Stty.terminalIsTty();                                   // raw mode is set on /dev/tty though stdin is a pipe
+     *     InputEventsProducer input = InputEventsProducer.fromTty(eventBus);
+     * </pre>
+     */
+    public static InputEventsProducer fromTty(EventBus eventBus) throws Exception {
+        Stty.setRaw();
+        return new InputEventsProducer(new FileInputStream(TTY), eventBus);
+    }
+
+    /** the terminal this program runs in, whatever its stdin and stdout are */
+    public static final String TTY = "/dev/tty";
+
     public void terminateReads() {
         eventBus.stopConsuming();
     }

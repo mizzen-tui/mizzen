@@ -230,6 +230,34 @@ public class TUIApp implements TUIAppInterface {
     }
 
     /**
+     * This app reads its own stdin, as less and fzf do: cat notes.md | mdread. Mizzen then talks to the terminal
+     * through /dev/tty, the terminal the program runs in, and leaves stdin to the app.
+     * <pre>
+     *     String text = readAll(System.in);              // the app's own business: all at once, or on a thread of its own
+     *     new TUIApp(args)
+     *             .appReadsStdin()
+     *             .setOnReadyStart((tApp) -&gt; { ... text ... })
+     *             .start();
+     * </pre>
+     * Without it, Mizzen reads everything the terminal sends (keys, mouse, the terminal's replies) from stdin, so piped
+     * text would be read as typed keys. And a stdin that isn't a terminal tells Mizzen this program is another's child
+     * (inside a StdoutViewer), so it leaves the terminal's modes alone; here raw mode is set, and restored at the end,
+     * on /dev/tty instead.
+     * <p/>
+     * Call it before start(). It fails, saying why and how to fix it, after start(), in a TUIApp made with an
+     * InputEventsProducer builder of its own, or when the program has no terminal (started from cron, or docker run
+     * without -t). An app running inside another (runEmbedded) reads nothing itself, so there it does nothing.
+     * <p/>
+     * Not for an app that may run as a StdoutViewer's child: it would read the parent's terminal and take its keys.
+     */
+    public TUIApp appReadsStdin() {
+        if (app instanceof TerminalApp) {
+            ((TerminalApp) app).appReadsStdin();
+        }
+        return this;
+    }
+
+    /**
      * How many of the arguments, from args[i] on, are TUIApp's own - read by initFromArgs; 0: args[i] is not one of
      * them. An app that checks its own arguments skips these, so theme=Dark among them is not an "unknown option":
      * <pre>
