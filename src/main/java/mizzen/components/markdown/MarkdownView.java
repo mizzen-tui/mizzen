@@ -1,14 +1,16 @@
 package mizzen.components.markdown;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.Objects;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.IntConsumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -18,6 +20,7 @@ import mizzen.components.Component;
 import mizzen.components.input.LeafFocusBehaviour;
 import mizzen.components.markdown.MarkdownDocument.Block;
 import mizzen.components.markdown.MarkdownDocument.BlockKind;
+import mizzen.components.markdown.MarkdownDocument.Heading;
 import mizzen.components.markdown.MarkdownDocument.Run;
 import mizzen.components.scroll.ScrollableComponent;
 import mizzen.components.table.TableColumnImpl;
@@ -43,6 +46,8 @@ import mizzen.geom.CanResize;
 import mizzen.geom.Dimension;
 import mizzen.geom.Rectangle;
 import mizzen.geom.position.Position;
+import mizzen.navigation.History;
+import mizzen.navigation.HistoryButtons;
 import mizzen.textsegments.IScreenLineSegmentsBuffer;
 import mizzen.textsegments.ScreenLineSegment;
 import mizzen.util.formatters.JavaSyntaxHilighterTextFormatter;
@@ -57,20 +62,41 @@ import mizzen.util.formatters.JavaSyntaxHilighterTextFormatter;
  * </pre>
  * Pictures show as their words, in brackets.
  * <p/>
- * Links are underlined; a click raises a LinkClickedEvent, and the newest onLink handler that wants the
- * target gets it. Failing those, with documents to read from (inScrollPane with a source), a link to a
- * .md opens that document here, relative to the one showing, with a Back line at the top - itself a link,
- * to BACK. Any other link does nothing.
+ * Links are underlined. A click on one raises a LinkClickedEvent, and the newest onLink handler that wants the
+ * target gets it. When no handler wants it, a link to markdown is followed here, as a web browser follows one:
  * <pre>
- *     ScrollableComponent docs = MarkdownView.inScrollPane(Colors.IGre, view);
+ *     [x](#quick-start)               this document, scrolled so the heading "Quick start" is at the top
+ *     [x](docs/BUILDING.md#native)    that document (relative to the one showing), scrolled to its heading "Native"
+ *     [x](docs/BUILDING.md)           that document, from its top
+ * </pre>
+ * The part after # is an id. Markdown itself gives nothing an id; this view gives them as GitHub does, so links
+ * written for GitHub work here too: each heading has one made from its words, and an {@code <a id="...">} in the
+ * text is one (see MarkdownDocument.idOf and MarkdownAnchor). A link to an id that isn't there does nothing; to one
+ * in another document that isn't there, that document opens at its top. Any other link (a web page, X.java) does
+ * nothing unless a handler takes it.
+ * <pre>
+ *     ScrollableComponent docs = MarkdownView.inScrollPane(MarkdownView.reading("README.md"));
  *     view.onLink((target) -&gt; target.endsWith(".java"), (te) -&gt; showSource(te.getTarget(), te.getEventBus()));
  * </pre>
+ * Documents are read from a DocumentSource: files from the working folder, unless readFrom gives another (the
+ * app's jar, a Map, text the app has).
+ * <p/>
+ * Each place a link goes to is kept in a History, as a browser keeps the pages visited: Back returns to the place
+ * before, to the words the reader had at the top, and Forward undoes a Back. In a scroll pane (inScrollPane) the
+ * pane's top border shows the document's name at the left, and ◀ ▶ (HistoryButtons) at the right once there is
+ * somewhere to go back or forward to:
+ * <pre>
+ *     ┌ docs/BUILDING.md ──────────────────── ◀  ▶ ┐
+ * </pre>
+ * Either can be left out: showName(false) when the name is not for the reader, keepHistory(false) when going back
+ * makes no sense (a heading made of markdown). Links work the same without a history; there is just no way back.
+ * <p/>
  * Tables are real TableComponents, drawn off to one side - pictures of tables: they take no clicks of
  * their own, so the view asks one what is at a spot (TableComponent.cellAt).
  */
 public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFocusable, Clickable {
 
-    /** the target of the Back line: a link like any other - a handler that wants it can take it */
+    /** a link to it goes Back, as ◀ does: [back](mizzen:back) in a document. A handler that wants it can take it */
     public static final String BACK = "mizzen:back";
 
     /** text on one line, from col, in one colour - and where it points, if it is a link or picture */
@@ -95,10 +121,26 @@ public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFo
     private final ChainedEventHandler linkHandlers = ChainedEventHandler.useChainOfResponsibilityStrategy("MarkdownView-links");
     private final List<TableShown> tables = new ArrayList<TableShown>();
     private final Map<String, BiFunction<Block, Integer, Component<?>>> embeds = new HashMap<String, BiFunction<Block, Integer, Component<?>>>();
-    private Function<String, String> source = null;                            // a document's text from its path; null: none to open
-    private String path = "";                                                  // the document showing, when it came from source
-    private final Deque<String> history = new ArrayDeque<String>();            // the paths Back goes to
-    private Runnable onNewDocument = () -> { };
+    private DocumentSource source = null;                                      // where documents are read from; null: plain text, nothing to open
+    private String path = "";                                                  // the document showing, as source names it
+    private final History<MarkdownPlace> history = new History<MarkdownPlace>(this::here, this::showPlace);   // the places gone to
+    private boolean keepsHistory = true;                                       // keepHistory(..)
+    private boolean showsName = true;                                          // showName(..)
+    private final List<Runnable> documentShown = new ArrayList<Runnable>();    // the listeners given to onDocumentShown
+
+    // set by inScrollPane, so the view can work its pane; they do nothing for a view outside one
+    private Runnable onNewDocument = () -> { };                                // another document shows: scroll the pane to the top
+    private Runnable paneChanged = () -> { };                                  // put the title and ◀ ▶ on the pane's border again
+    private IntConsumer scrollTo = null;                                       // scroll the pane so this line is at its top; null: no pane
+
+    private MarkdownPlace owed;                                                // a place asked for before the text was laid out: shown once it is
+
+    // Where each line on the screen came from in the document, rebuilt each time the text is wrapped to a width. A
+    // place is kept as a block and a count of characters into it (MarkdownPlace), which stay the same at any width;
+    // these find the line it is on now
+    private final List<Integer> blockOfLine = new ArrayList<Integer>();       // each line's block; -1: a blank line between two blocks
+    private final List<Integer> charactersBefore = new ArrayList<Integer>();  // each line's count of its block's characters on the lines above it
+    private final List<Integer> firstLineOf = new ArrayList<Integer>();       // each block's first line
 
     private Supplier<Rectangle> showing = () -> this;                          // the part in view, in a scroll pane
 
@@ -125,19 +167,86 @@ public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFo
         }
     }
 
+    /**
+     * Shows markdown text the app has: a report, a heading, generated links. It has no documents to open, so only
+     * links within it ("#id") are followed; setMarkdown gives it new text.
+     * <pre>
+     *     MarkdownView report = new MarkdownView("# Status\n\nAll **good**");
+     * </pre>
+     */
     public MarkdownView(String markdown) {
         super((Color) null, Dimension.ZERO);              // its theme's colours: text, headings, links...
         this.document = MarkdownParser.parse(markdown);
         opensDocuments();
     }
 
-    /** the document at path, from source: its text for a path, null if there is none - links to other .md files open through it too */
+    /**
+     * Shows the document at path, read with source, which returns a document's text from its path, or null if
+     * there is none. Links to other documents are read with it too. reading(path) with readFrom(..) does the same.
+     * <pre>
+     *     new MarkdownView("README.md", (path) -&gt; read(folder.resolve(path)));
+     * </pre>
+     */
     public MarkdownView(String path, Function<String, String> source) {
+        this(path, (DocumentSource) source::apply);
+    }
+
+    /**
+     * Shows the document at path, read from source. The document is read when it is first needed (laid out, or asked
+     * for), so readFrom(..) called straight after reading(path) reads it once, from the source it gives.
+     */
+    private MarkdownView(String path, DocumentSource source) {
         super((Color) null, Dimension.ZERO);
         this.source = source;
         this.path = path;
-        this.document = read(path);
         opensDocuments();
+    }
+
+    /**
+     * The document at path, read from files in the working folder; readFrom gives another source. Links to other
+     * documents open from the same source.
+     * <pre>
+     *     MarkdownView.reading("README.md")
+     *     MarkdownView.reading("index.md").readFrom(DocumentSource.resources(MyApp.class, "help"))
+     * </pre>
+     */
+    public static MarkdownView reading(String path) {
+        return new MarkdownView(path, DocumentSource.files());
+    }
+
+    /**
+     * Reads documents from newSource from now on: the one showing is read again from it, and links open from it.
+     * <pre>
+     *     MarkdownView.reading("index.md").readFrom(DocumentSource.resources(MyApp.class, "help"));
+     * </pre>
+     */
+    public MarkdownView readFrom(DocumentSource newSource) {
+        source = Objects.requireNonNull(newSource);
+        document = null;
+        relayOut();
+        return this;
+    }
+
+    /**
+     * Returns the document showing, as it was read: its blocks of text, its headings and its ids. Changes as links
+     * open other documents (onDocumentShown says when).
+     */
+    public MarkdownDocument document() {
+        if (document == null) {
+            document = read(path);
+        }
+        return document;
+    }
+
+    /**
+     * Returns the headings of the document showing, top to bottom, each with its level, words and id: what a table
+     * of contents is made from. The same as document().headings().
+     * <pre>
+     *     for (Heading h : view.headings()) { toc.append("- [" + h.text + "](#" + h.id + ")\n"); }
+     * </pre>
+     */
+    public List<Heading> headings() {
+        return document().headings();
     }
 
     /** the document at path, from source, in a scroll pane in its theme's colours - see inScrollPane(color, path, source) */
@@ -156,28 +265,160 @@ public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFo
         return inScrollPane(color, new MarkdownView(path, source));
     }
 
-    /** view, wrapped to the width inside a scroll pane, and again each time the pane is resized */
+    /** Puts view in a scroll pane in its theme's colours; see inScrollPane(color, view) for what the pane does. */
+    public static ScrollableComponent inScrollPane(MarkdownView view) {
+        return inScrollPane(null, view);
+    }
+
+    /**
+     * Puts view in a scroll pane, and makes the pane work for it: the text is wrapped to the pane's width, again on
+     * each resize; links scroll the pane to the place they go to; a new document starts at the top; the pane's top
+     * border shows the document's name at the left (showName) and ◀ ▶ at the right once there is somewhere to go back
+     * or forward to (keepHistory). color: null for the theme's.
+     * <pre>
+     *     ScrollableComponent docs = MarkdownView.inScrollPane(null, MarkdownView.reading("README.md"));
+     *     screen.add(docs);
+     * </pre>
+     */
     public static ScrollableComponent inScrollPane(Color color, MarkdownView view) {
         ScrollableComponent pane = new ScrollableComponent(color, view);
         pane.appendOnResizeRule((size) -> view.fitTo(pane.getViewPortAsRectangle().getWidth()));
-        view.showing = () -> new Rectangle.Simple(pane.getOffsetIntoSource(), new Dimension.Simple(pane.getViewPortAsRectangle()));
-        view.onNewDocument = () -> {
-            pane.setViewOffset(0, 0);
-            pane.setTitle(" " + view.path + " ");
+        // the part in view, read each time it is used: focus arriving with a click on a link asks the pane to show it,
+        // and that request is handled after the link has scrolled the pane - a copy made on the click would scroll
+        // it back to where it was
+        Rectangle inView = new Rectangle.AbstractDelegate() {
+            @Override
+            public Rectangle getRectangle() {
+                return new Rectangle.Simple(pane.getOffsetIntoSource(), new Dimension.Simple(pane.getViewPortAsRectangle()));
+            }
         };
-        if (view.source != null) {
-            pane.setTitle(" " + view.path + " ");
-        }
+        view.showing = () -> inView;
+        view.scrollTo = (row) -> {                                  // as near the top as the document's end allows
+            int last = Math.max(0, view.getHeight() - pane.getViewPortAsRectangle().getHeight());
+            pane.setViewOffset(Math.max(0, Math.min(row, last)), 0);
+        };
+        view.onNewDocument = () -> pane.setViewOffset(0, 0);
+        HistoryButtons arrows = new HistoryButtons(view.history);
+        view.paneChanged = () -> {
+            if (view.source != null && view.showsName) {
+                pane.setTitle(" " + view.path + " ");
+            }
+            pane.setTitleRight(view.keepsHistory && arrows.isNeeded() ? arrows : null);
+        };
+        view.history.onChange(() -> view.paneChanged.run());
+        view.paneChanged.run();
         return pane;
     }
 
-    /** the document at path, from source, with Back to what showed before; already showing it: nothing moves */
-    public MarkdownView open(String newPath) {
-        if (!newPath.equals(path)) {
-            history.push(path);
-            show(newPath);
-        }
+    /**
+     * Says whether the pane's title shows the document's name. true (the default): the name, changed as links open
+     * other documents. false: the view leaves the title alone, so the app can give its own or none, because a
+     * document's name isn't always for the reader to see.
+     * <pre>
+     *     MarkdownView help = MarkdownView.reading("help/index.md").showName(false);
+     *     MarkdownView.inScrollPane(help).setTitle(" Help ");
+     * </pre>
+     */
+    public MarkdownView showName(boolean show) {
+        showsName = show;
+        paneChanged.run();
         return this;
+    }
+
+    /**
+     * Says whether the view keeps the places links go to, for Back and Forward. true (the default): kept, with ◀ ▶
+     * on the pane's border once there is somewhere to go. false: the places kept so far are forgotten, and no arrows
+     * show. Links still open documents and go to headings either way; without a history there is no way back.
+     * <pre>
+     *     MarkdownView heading = new MarkdownView(headingMarkdown).keepHistory(false);
+     * </pre>
+     */
+    public MarkdownView keepHistory(boolean keep) {
+        keepsHistory = keep;
+        if (!keep) {
+            history.clear();
+        }
+        paneChanged.run();
+        return this;
+    }
+
+    /**
+     * Returns the places this view has gone to, as ◀ ▶ use them. An app can bind keys of its own to back() and
+     * forward(). Empty while keepHistory is false.
+     * <pre>
+     *     keys.on('B', () -&gt; view.history().back());
+     * </pre>
+     */
+    public History<MarkdownPlace> history() {
+        return history;
+    }
+
+    /**
+     * Runs listener each time the view shows another document: after a link to one, Back or Forward to one,
+     * open(..), or setMarkdown(..). Then what is made from the document (a table of contents from its headings) can be
+     * made again. A jump within the same document is not another document. The Registration returned takes the
+     * listener out.
+     * <pre>
+     *     view.onDocumentShown(() -&gt; contents.setMarkdown(toc(view.headings())));
+     * </pre>
+     */
+    public Registration onDocumentShown(Runnable listener) {
+        documentShown.add(listener);
+        return () -> documentShown.remove(listener);
+    }
+
+    /**
+     * Opens the document at newPath, and goes to the id in it when newPath ends in #id, as a link would: the place
+     * left is kept for Back. Unlike a link, newPath is as the source names it, not relative to the document showing.
+     * Opening the document already showing, with no id, changes nothing.
+     * <pre>
+     *     view.open("docs/BUILDING.md#native");
+     * </pre>
+     */
+    public MarkdownView open(String newPath) {
+        MarkdownAnchor anchor = MarkdownAnchor.of(newPath);
+        go(anchor.document.isEmpty() ? path : anchor.document, anchor.id);
+        return this;
+    }
+
+    /**
+     * Goes where a link to target goes: "#id" is a place in the document showing, and "other.md#id" one in another
+     * document, relative to the one showing. The pane scrolls so the place is on its top row, or as near as the
+     * document's end allows, at whatever width the text is wrapped to. The place left is kept for Back (keepHistory).
+     * <p/>
+     * Returns false when the document has no such id: in the document showing nothing moves; another document opens
+     * at its top. A table of contents beside the document uses it:
+     * <pre>
+     *     contents.onLink((target) -&gt; target.startsWith("#"), (click) -&gt; document.goTo(click.getTarget()));
+     * </pre>
+     */
+    public boolean goTo(String target) {
+        MarkdownAnchor anchor = MarkdownAnchor.of(target);
+        return go(anchor.document.isEmpty() ? path : relativeToShowing(anchor.document), anchor.id);
+    }
+
+    /**
+     * Goes to id in the document at documentPath (as the source names it), keeping the place left for Back unless
+     * keepHistory is false; id "": the document's top. Returns false when there is no such id (see goTo).
+     */
+    private boolean go(String documentPath, String id) {
+        boolean here = documentPath.equals(path);
+        if (!here && source == null) {
+            return false;                                       // no documents to open: only this one
+        }
+        if (here && !id.isEmpty() && document().blockOf(id) < 0) {
+            return false;                                       // nowhere to go: nothing moves, as in a browser
+        }
+        if (here && id.isEmpty()) {
+            return true;                                        // already showing it: nothing moves
+        }
+        MarkdownPlace place = MarkdownPlace.at(new MarkdownAnchor(documentPath, id));
+        if (keepsHistory) {
+            history.go(place);
+        } else {
+            showPlace(place);
+        }
+        return id.isEmpty() || document().blockOf(id) >= 0;
     }
 
     /**
@@ -209,9 +450,10 @@ public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFo
      */
     public MarkdownView setMarkdown(String markdown) {
         document = MarkdownParser.parse(markdown);
-        int width = laidOutTo;
-        laidOutTo = -1;
-        fitTo(width);
+        relayOut();
+        for (Runnable listener : new ArrayList<Runnable>(documentShown)) {
+            listener.run();
+        }
         return this;
     }
 
@@ -227,33 +469,28 @@ public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFo
         return () -> linkHandlers.removeEventHandler(claiming);
     }
 
+    /** Is te a click on a link in this view? Each view's handlers hear only its own links. */
     private boolean isMyLink(TerminalEvent<?> te) {
         return te instanceof LinkClickedEvent && te.getSource() == this;
     }
 
-    // last on the chain: Back, and a link no handler wanted to a document that source can read, opens here
+    /**
+     * Adds the view's own link handlers, last on the chain, so an app's onLink handlers go first: a link to BACK goes
+     * back, and a link to markdown (MarkdownAnchor.isAnchor: "#id", "other.md", "other.md#id") goes where it points.
+     */
     private void opensDocuments() {
         linkHandlers.appendEventHandler(new ConditionalEventHandler.Impl(
-                (te) -> isMyLink(te) && BACK.equals(((LinkClickedEvent) te).getTarget()) && !history.isEmpty(),
+                (te) -> isMyLink(te) && BACK.equals(((LinkClickedEvent) te).getTarget()) && history.canGoBack(),
                 (te) -> {
-                    show(history.pop());
+                    history.back();
                     RequestUpdateCanvasEvent.invoke(te.getEventBus(), this);
                 }));
         linkHandlers.appendEventHandler(new ConditionalEventHandler.Impl(
-                (te) -> isMyLink(te) && source != null && isDocument(fileOf(((LinkClickedEvent) te).getTarget())),
+                (te) -> isMyLink(te) && MarkdownAnchor.isAnchor(((LinkClickedEvent) te).getTarget()),
                 (te) -> {
-                    history.push(path);
-                    show(relativeToShowing(fileOf(((LinkClickedEvent) te).getTarget())));
+                    goTo(((LinkClickedEvent) te).getTarget());
                     RequestUpdateCanvasEvent.invoke(te.getEventBus(), this);
                 }));
-    }
-
-    private static String fileOf(String target) {
-        return target.contains("#") ? target.substring(0, target.indexOf('#')) : target;
-    }
-
-    private static boolean isDocument(String file) {
-        return file.toLowerCase().endsWith(".md") && !file.contains("://");
     }
 
     /** the link at row, col of this view: its target; null: no link there */
@@ -308,17 +545,96 @@ public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFo
         // only clicks with a position mean anything here: onClick(ApplicationMouseEvent)
     }
 
-    private void show(String newPath) {
-        path = newPath;
-        document = read(newPath);
+    /**
+     * Shows place: its document (read, laid out, and announced to onDocumentShown listeners when it isn't the one
+     * showing), then the spot in it on the pane's top row. The History calls it for Back and Forward; go(..) calls
+     * it directly when there is no history.
+     */
+    private void showPlace(MarkdownPlace place) {
+        if (!place.anchor.document.equals(path)) {
+            path = place.anchor.document;
+            document = read(path);
+            relayOut();
+            onNewDocument.run();
+            paneChanged.run();
+            for (Runnable listener : new ArrayList<Runnable>(documentShown)) {
+                listener.run();
+            }
+        }
+        scrollTo(place);
+    }
+
+    /**
+     * Returns the place on the pane's top row, as the History keeps it to come back to: the nearest heading above it,
+     * the blocks after that heading, and the characters into its block (MarkdownPlace says why not rows). A top row
+     * that is a blank line between blocks is counted from the block below it, with the blank line remembered.
+     * <pre>
+     *     top row "the second line of the paragraph under ## Install"   →   README.md#install +1 blocks, 72 characters
+     * </pre>
+     */
+    private MarkdownPlace here() {
+        int top = Math.max(0, showing.get().getRow());
+        int line = top;
+        while (line < blockOfLine.size() && blockOfLine.get(line) < 0) {
+            line++;                                             // a blank line between blocks: counted from the block after it
+        }
+        if (line >= blockOfLine.size() || document == null) {
+            return MarkdownPlace.at(new MarkdownAnchor(path, ""));
+        }
+        int block = blockOfLine.get(line);
+        MarkdownDocument.Heading above = document.headingAtOrAbove(block);
+        int from = above == null ? 0 : above.block;
+        return new MarkdownPlace(new MarkdownAnchor(path, above == null ? "" : above.id), block - from, charactersBefore.get(line),
+                                 line - top);
+    }
+
+    /**
+     * Scrolls the pane so place is on its top row. Before the text is laid out (no width yet, or not in a pane yet)
+     * there are no rows to scroll to, so the place is kept (owed) and shown once fitTo lays the text out.
+     */
+    private void scrollTo(MarkdownPlace place) {
+        if (laidOutTo < 1 || scrollTo == null) {
+            owed = place;
+            return;
+        }
+        owed = null;
+        int line = lineOf(place);
+        if (line >= 0) {
+            scrollTo.accept(line);
+        }
+    }
+
+    /**
+     * Returns the line place is on at the width the text is laid out to now: the block's first line, then down while
+     * the next line of the same block starts at or before the place's characters. -1: the document has no such id.
+     */
+    private int lineOf(MarkdownPlace place) {
+        MarkdownDocument shown = document();
+        int from = place.anchor.id.isEmpty() ? 0 : shown.blockOf(place.anchor.id);
+        if (from < 0) {
+            return -1;
+        }
+        int block = Math.min(from + place.blocksPast, firstLineOf.size() - 1);
+        if (block < 0) {
+            return 0;
+        }
+        int line = firstLineOf.get(block);
+        while (line + 1 < blockOfLine.size() && blockOfLine.get(line + 1) == block && charactersBefore.get(line + 1) <= place.characters) {
+            line++;
+        }
+        return place.characters == 0 ? Math.max(0, line - place.blankLinesAbove) : line;
+    }
+
+    /** Lays the document out again at the width it had: after a new document or a new source. */
+    private void relayOut() {
         int width = laidOutTo;
         laidOutTo = -1;
         fitTo(width);
-        onNewDocument.run();
     }
 
+    /** Returns the document at documentPath, read from the source; one that isn't there is a page saying so. */
     private MarkdownDocument read(String documentPath) {
-        String text = source.apply(documentPath);
+        String text = source.read(documentPath);
         return MarkdownParser.parse(text != null ? text : "# Not found\n\nThere is no " + documentPath);
     }
 
@@ -336,34 +652,62 @@ public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFo
         return String.join("/", parts);
     }
 
-    /** lay the text out to width: this component becomes that wide, and as tall as the text then is */
+    /**
+     * Lays the text out to width: this component becomes that wide, and as tall as the text then is. In a pane, the
+     * words on its top row stay on its top row, though wrapping again moves them to another line; a place asked for
+     * before there was a width (owed) is shown now.
+     * <pre>
+     *     view.fitTo(pane.getViewPortAsRectangle().getWidth());   // what inScrollPane does on each resize
+     * </pre>
+     */
     public void fitTo(int width) {
         if (width == laidOutTo || width < 1) {
             return;
         }
+        MarkdownPlace reading = laidOutTo > 0 && scrollTo != null && owed == null ? here() : null;
         laidOutTo = width;
         layOutLines(width);
         resize(new Dimension.Simple(Math.max(1, lines.size()), width));
         markAsDirty();
+        if (owed != null) {
+            scrollTo(owed);
+        } else if (reading != null) {
+            scrollTo(reading);
+        }
     }
 
-    // the lines at width, in the colours of the theme that applies now - colours change nothing of the wrapping, so
-    // a new theme lays them out again at the same size (draw)
+    /**
+     * Makes the lines of the document wrapped to width, in the colours of the theme that applies now, and notes
+     * where each line came from (its block, and the block's characters above it) so places can be found at any
+     * width. Colours change nothing of the wrapping, so a new theme lays the lines out again at the same size (draw).
+     */
     private void layOutLines(int width) {
         laidOutIn = getTheme();
         lines.clear();
         tables.clear();
-        if (!history.isEmpty()) {
-            lines.add(line(new Piece(0, "<< Back", getTheme().linkColor(), BACK)));
-            lines.add(new ArrayList<Piece>());
-        }
+        blockOfLine.clear();
+        charactersBefore.clear();
+        firstLineOf.clear();
         Block previous = null;
-        for (Block block : document.blocks) {
+        List<Block> blocks = document().blocks;
+        for (int b = 0; b < blocks.size(); b++) {
+            Block block = blocks.get(b);
             boolean listGoesOn = previous != null && previous.kind == BlockKind.LIST_ITEM && block.kind == BlockKind.LIST_ITEM;
             if (previous != null && !listGoesOn) {
                 lines.add(new ArrayList<Piece>());                             // a blank line between blocks
+                blockOfLine.add(-1);
+                charactersBefore.add(0);
             }
+            firstLineOf.add(lines.size());
+            int characters = 0;
             layOut(block, width);
+            for (int line = blockOfLine.size(); line < lines.size(); line++) {
+                blockOfLine.add(b);
+                charactersBefore.add(characters);
+                for (Piece piece : lines.get(line)) {
+                    characters += piece.text.length();
+                }
+            }
             previous = block;
         }
     }

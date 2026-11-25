@@ -209,6 +209,18 @@ public class ScrollableComponent  extends ComponentWithFocus<Composite, Scrollab
         this.borderedComponent.setTitle(titleColors, title);
         return this;
     }
+
+    /**
+     * A component at the right of the pane's top border, e.g. a control; null removes it. It takes none of the
+     * room inside, keeps its width (the title is cut), and takes clicks.
+     * <pre>
+     *     pane.setTitleRight(new HistoryButtons(history));     // ┌ README.md ──────── ◀ ▶ ┐
+     * </pre>
+     */
+    public ScrollableComponent setTitleRight(Component<?> component) {
+        this.borderedComponent.setTitleRight(component);
+        return this;
+    }
     
 
     public Component<?> getComponentBeingViewed() {

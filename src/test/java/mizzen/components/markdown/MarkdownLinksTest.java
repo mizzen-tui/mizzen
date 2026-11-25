@@ -97,13 +97,17 @@ public class MarkdownLinksTest extends TestCase {
         assertEquals("[]", heard.toString());
     }
 
-    /** Back is a link: through the event bus, and a handler that wants it can take it */
-    public void testAHandlerCanTakeBack() {
+    /** a link to BACK in a document goes Back, through the event bus, and a handler that wants it can take it */
+    public void testALinkToBackGoesBackUnlessAHandlerTakesIt() {
+        files.put("docs/A.md", "[back](mizzen:back)");
         clickLink("docs/A.md");
-        view.onLink(MarkdownView.BACK::equals, (te) -> heard.add(te.getTarget()));
+        Registration taking = view.onLink(MarkdownView.BACK::equals, (te) -> heard.add(te.getTarget()));
         clickLink(MarkdownView.BACK);
         assertEquals("[" + MarkdownView.BACK + "]", heard.toString());
-        assertEquals("it stayed: the handler took it", "<< Back", firstLine());
+        assertEquals("it stayed: the handler took it", "back", firstLine());
+        taking.unregister();
+        clickLink(MarkdownView.BACK);
+        assertEquals("back to the README", "arch", firstLine());
     }
 
     /** a link in a table cell: found through the table's cell, wrapped or not */
@@ -124,43 +128,40 @@ public class MarkdownLinksTest extends TestCase {
         assertEquals("arch", firstLine());
     }
 
-    public void testADocumentOpensAndBackReturns() {
+    public void testADocumentOpensAndBackAndForwardReturn() {
         clickLink("docs/A.md");
-        assertEquals("<< Back", firstLine());
+        assertEquals("A", firstLine());
         clickLink("B.md");                                                     // relative to docs/A.md
-        assertEquals("<< Back", firstLine());
-        assertEquals("B", view.lines.get(2).get(0).text);
-        view.onClick(click(0, 0, bus));
-        bus.drain();
-        assertEquals("A", view.lines.get(2).get(0).text);
-        view.onClick(click(0, 0, bus));
-        bus.drain();
-        assertEquals("no Back on the first", "arch", firstLine());
+        assertEquals("B", firstLine());
+        assertTrue(view.history().back());
+        assertEquals("A", firstLine());
+        assertTrue(view.history().back());
+        assertEquals("arch", firstLine());
+        assertFalse("nothing before the first", view.history().back());
+        assertTrue(view.history().forward());
+        assertEquals("A", firstLine());
     }
 
     public void testOpenByCode() {
         view.open("docs/B.md");
-        assertEquals("<< Back", firstLine());
-        assertEquals("B", view.lines.get(2).get(0).text);
+        assertEquals("B", firstLine());
         view.open("docs/B.md");
-        clickLink(MarkdownView.BACK);
+        view.history().back();
         assertEquals("already showing it added no Back to itself", "arch", firstLine());
     }
 
     public void testUpAFolder() {
         clickLink("docs/A.md");
         clickLink("../README.md");
-        assertEquals("<< Back", firstLine());
-        assertEquals("arch", view.lines.get(2).get(0).text);
+        assertEquals("arch", firstLine());
     }
 
     public void testADocumentThatIsNotThereSaysSo() {
         clickLink("docs/A.md");
         clickLink("C.md");
-        assertEquals("Not found", view.lines.get(2).get(0).text);
-        view.onClick(click(0, 0, bus));
-        bus.drain();
-        assertEquals("A", view.lines.get(2).get(0).text);
+        assertEquals("Not found", firstLine());
+        view.history().back();
+        assertEquals("A", firstLine());
     }
 
     public void testWithNoSourceALinkToAMarkdownFileDoesNothing() {

@@ -14,7 +14,8 @@ import mizzen.geom.Align;
 /**
  * Reads the markdown people write in a README: headings, paragraphs, lists, quotes, fenced code, pipe
  * tables, rules; bold, italic, code, links, images, a link around an image. Not all of CommonMark: what
- * it doesn't know shows as text. HTML tags are dropped, their text kept (the README's sub tags).
+ * it doesn't know shows as text. HTML tags are dropped, their text kept (the README's sub tags); an
+ * {@code <a id="setup">} or {@code <a name="setup">} is kept as a place a link can go to (an ANCHOR run).
  * <pre>
  *     MarkdownDocument document = MarkdownParser.parse("# Title\n\nSome **bold** text");
  * </pre>
@@ -30,6 +31,7 @@ public final class MarkdownParser {
     private static final Pattern TABLE_LINE = Pattern.compile("^\\s*\\|?\\s*:?-+:?\\s*(\\|\\s*:?-+:?\\s*)*\\|?\\s*$");
     private static final Pattern ALERT = Pattern.compile("^\\s*\\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\\]\\s*(.*)$", Pattern.CASE_INSENSITIVE);
     private static final Pattern HTML_TAG = Pattern.compile("^</?[a-zA-Z][^>]*>");
+    private static final Pattern ANCHOR_TAG = Pattern.compile("^<a\\s[^>]*?\\b(?:id|name)\\s*=\\s*[\"']?([^\"'\\s>]+)", Pattern.CASE_INSENSITIVE);
 
     private MarkdownParser() {
     }
@@ -199,6 +201,11 @@ public final class MarkdownParser {
             } else if (c == '<' && HTML_TAG.matcher(text.substring(i)).find()) {
                 Matcher tag = HTML_TAG.matcher(text.substring(i));
                 tag.find();
+                Matcher anchor = ANCHOR_TAG.matcher(tag.group());
+                if (anchor.find()) {                                           // a place a link can go to: kept
+                    flush(plain, style, runs);
+                    runs.add(new Run("", RunStyle.ANCHOR, anchor.group(1)));
+                }
                 i += tag.end();
             } else {
                 plain.append(c);
