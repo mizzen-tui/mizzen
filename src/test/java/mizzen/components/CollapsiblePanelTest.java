@@ -70,6 +70,34 @@ public class CollapsiblePanelTest extends TestCase {
         assertEquals("closed, whatever it was given", 3, panel.getHeight());
     }
 
+    /**
+     * A screen that keeps the fold as wide as itself whenever it is laid out, with the fold given exactly its own size
+     * (the title bar already spans it). Closing redid the title bar; the frame, not fixed, shrank to the title's width
+     * for a moment, the screen gave the width back, and the two went round until the fold threw.
+     */
+    public void testOpenedAndClosedOnAScreenThatKeepsItsWidthItSettles() {
+        int width = 209;
+        CollapsiblePanel fold = new CollapsiblePanel(" 1 alert, 1 warning: newest backup is 40 hours old", threeLines());
+        fold.resize(new Dimension.Simple(3, width));
+        VerticalPanel holder = new VerticalPanel();
+        holder.add(fold);
+        VerticalPanel screen = new VerticalPanel();
+        screen.add(holder);
+        screen.appendOnResize((size) -> {
+            if (fold.getWidth() != width) {
+                fold.resize(new Dimension.Simple(fold.getHeight(), width));
+            }
+        });
+        screen.resize(new Dimension.Simple(28, width));
+
+        for (int i = 0; i < 3; i++) {
+            fold.setOpen(true);
+            assertEquals("open", 6 + "x" + width, fold.getHeight() + "x" + fold.getWidth());
+            fold.setOpen(false);
+            assertEquals("closed", 3 + "x" + width, fold.getHeight() + "x" + fold.getWidth());
+        }
+    }
+
     public void testWithoutColoursTheButtonTakesTheThemes() {
         CollapsiblePanel panel = new CollapsiblePanel("2 warnings", threeLines());
         assertNull("no colour of its own: the theme's button colour", panel.openCloseButton.getOwnColor());

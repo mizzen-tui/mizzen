@@ -111,8 +111,20 @@ public class CollapsiblePanel extends AbstractComponentWrappper<VerticalPanel>  
         return rowsAskedFor >= 0 ? Math.max(closed, rowsAskedFor) : closed + panelToHide.getHeight();
     }
 
-    // the title as wide as innerWidth: a spacer between the title and the button keeps the button at the right edge
+    /**
+     * Makes the title bar as wide as innerWidth: a spacer between the title and the button keeps the button at the
+     * right edge. A spacer already that wide is left as it is: replacing it narrows the title bar for a moment (the old
+     * one out, the new one not yet in), and the fold's parents would hear of a size it doesn't mean.
+     * <pre>
+     *     fitTitle(207);   // closing at 209 columns: the spacer is already right, nothing changes
+     * </pre>
+     */
     private void fitTitle(int innerWidth) {
+        int spacerWidth = spacer == null ? 0 : spacer.getWidth();
+        int titleAndButton = titleBanner.getWidth() - spacerWidth;
+        if (Math.max(0, innerWidth - titleAndButton) == spacerWidth) {
+            return;
+        }
         if (spacer != null) {
             titleBanner.remove(spacer);
             spacer = null;
