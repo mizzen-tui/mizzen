@@ -223,6 +223,9 @@ public class CollapsibleSidePanel
                 ((CanResize) activeChild).resize(newChildSize);
             });
             panel.applyResizeRules();
+            // back to its natural size, the strip's: sized open from outside (resize), the frame was fixed at that
+            // width, and closed it would stay that wide - the strip, then a gap as wide as the open panel was
+            panel.setBounds(null);
             //super.resize(desiredCollapsedSize);// applyResizeRules();
         }
 
@@ -292,11 +295,11 @@ public class CollapsibleSidePanel
             // Expanded content: never narrower than collapsed representation.
             int minimumWidth = contentWhenHidden.getWidth() + 2;
 
+            // open: the panel takes the size itself, and its frame's resize rule (showChild) passes it to the content.
+            // Sizing only the content was undone: the content told the frame, whose rule sized it back to the
+            // frame's old size - the size it was opened at, 2x2 for content not yet sized
             if (this.state == State.EXPANDED) {
-                resizeIfNeeded(content,
-                        new Dimension.Simple(
-                                height,
-                                Math.max(dimension.getWidth(), minimumWidth)));
+                super.resize(new Dimension.Simple(height, Math.max(dimension.getWidth(), minimumWidth)));
             }
 
             if (this.getParentContainer() != null) {
