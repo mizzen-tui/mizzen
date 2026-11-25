@@ -26,7 +26,9 @@ import mizzen.events.OnIdleEventEventHandler;
 import mizzen.events.RequestHideCursorEvent;
 import mizzen.events.RequestUpdateCanvasEvent;
 import mizzen.events.TerminalEvent;
+import mizzen.events.focus.RequestFocusEvent;
 import mizzen.events.focus.RequestReleaseFocusEvent;
+import mizzen.events.focus.ToFocusable;
 import mizzen.events.keyboard.KeyEvent;
 import mizzen.events.keyboard.KeyInputEventHandler;
 import mizzen.events.keyboard.KeyboardHandler;
@@ -60,7 +62,8 @@ public class SearchFunctionForScrollableComponent extends ComponentWithFocus<But
     private Button findNextButton;
     private TextInput findTextInput;
     private String lastFindText = null;
-    private TimerControlledOnValueChangedEventHandler<String> updateTitleOnTextChangedHandler;
+    private TimerControlledOnValueChangedEventHandler<String> searchOnTextChanged;   // searches 750 ms after typing stops
+    private String searchedText = null;         // the text the matches shown are for; null: none (see search)
     private ConditionalEventHandler finishSearchInputEventHandler;
     private SearchableView viewComp;
     private HilitingComponent srcOfText;
@@ -140,15 +143,11 @@ public class SearchFunctionForScrollableComponent extends ComponentWithFocus<But
         findPrevButton = new Button(findButton.getColor(),"Prev");
 
         findPrevButton.setHotKey(Keys.CTRL_P_KEYSTROKE);
-        findPrevButton.onChange((te)->{
-            scrollToSearchItem(currentFindIDX - 1);
-        });
+        findPrevButton.onChange((te) -> previous());
         
         findNextButton = new Button(findButton.getColor(),"Next");
         findNextButton.setHotKey(Keys.CTRL_N_KEYSTROKE);
-        findNextButton.onChange((te)->{
-            scrollToSearchItem(currentFindIDX + 1);
-        });
+        findNextButton.onChange((te) -> next());
 
         findStatsDetails = new TextComponent(findButton.getColor(), "0000 of 0000");
         prevNextPanel = new HorizontalPanel(findButton.getColor());
@@ -293,7 +292,18 @@ public class SearchFunctionForScrollableComponent extends ComponentWithFocus<But
     }
     
     
-    public static void addFinderToScrollable(SearchableView viewComp, int maxSearchTextWidth) {
+    /**
+     * Adds a search to a scroll pane's footer and returns it, for an app that gives the search keys of its own:
+     * <pre>
+     *     SearchFunctionForScrollableComponent search = SearchFunctionForScrollableComponent.addFinderToScrollable(pane);
+     *     // in the app's key handler, as less has them:
+     *     case '/': search.find(key.getEventBus()); break;
+     *     case 'n': search.next(); break;
+     *     case 'N': search.previous(); break;
+     * </pre>
+     * maxSearchTextWidth: how wide the search box is, in columns.
+     */
+    public static SearchFunctionForScrollableComponent addFinderToScrollable(SearchableView viewComp, int maxSearchTextWidth) {
 
         SearchFunctionForScrollableComponent finder = new SearchFunctionForScrollableComponent(viewComp.getColor(),
                                                                                                viewComp);
@@ -302,14 +312,90 @@ public class SearchFunctionForScrollableComponent extends ComponentWithFocus<But
         viewComp.addFooterComponent(finder);
         
         viewComp.appendOnResizeRule(finder.getResizeRule());
+        return finder;
     }
 
-    public static void addFinderToScrollable(SearchableView viewComp) {
-        addFinderToScrollable(viewComp, 10);
+    /** Adds a search to a scroll pane's footer, its box 10 columns wide, and returns it: see the method above. */
+    public static SearchFunctionForScrollableComponent addFinderToScrollable(SearchableView viewComp) {
+        return addFinderToScrollable(viewComp, 10);
     }
 
-    public static void addFinderToScrollable(AsSearchableView viewComp) {
-        addFinderToScrollable(viewComp.asSearchableView());
+    /** Adds a search to a scroll pane's footer, its box 10 columns wide, and returns it: see the method above. */
+    public static SearchFunctionForScrollableComponent addFinderToScrollable(AsSearchableView viewComp) {
+        return addFinderToScrollable(viewComp.asSearchableView());
+    }
+
+    /**
+     * Opens the search box and gives it the keys, as Ctrl-F or the footer's Find button does; when the box is open
+     * already, gives it the keys again (after Enter gave them back to the document). The text last searched for is
+     * in the box, so typing over it or pressing Enter searches again.
+     */
+    public void find(EventBus eventBus) {
+        if (findTextInput == null) {
+            setInFindMode(eventBus, true);
+            viewComp.refreshFooter();
+        } else {
+            findTextInput.requestFocus(eventBus);
+        }
+    }
+
+    /**
+     * Shows the next match, as Ctrl-N or the footer's Next button does. At the last match it shows that one again
+     * (scrolled away from it, the reader gets it back); with no matches it does nothing.
+     */
+    public void next() {
+        if (searchResult != null && !searchResult.isEmpty()) {
+            scrollToSearchItem(Math.min(currentFindIDX + 1, searchResult.size() - 1));
+        }
+    }
+
+    /** Shows the match before, as Ctrl-P or the footer's Prev button does; at the first, that one again. */
+    public void previous() {
+        if (searchResult != null && !searchResult.isEmpty()) {
+            scrollToSearchItem(Math.max(currentFindIDX - 1, 0));
+        }
+    }
+
+    /**
+     * Returns the match to show first: the first on or after the top row in view, as less searches on from where the
+     * reader is. 0 when none is (the matches are all above): the document's first.
+     */
+    private int firstMatchFromView() {
+        int top = viewComp.getViewPort().getOffsetIntoSource().getRow();
+        for (int i = 0; i < searchResult.size(); i++) {
+            if (searchResult.get(i).getRow() >= top) {
+                return i;
+            }
+        }
+        return 0;
+    }
+
+    /**
+     * Enter in the search box: searches now if the text in the box hasn't been searched for yet (the search would
+     * otherwise wait until typing stopped for 750 ms), then gives the keys back to the component being viewed, when
+     * it takes keys. The
+     * box stays open and the matches highlighted, so next() and previous() go through them; Esc ends the search.
+     */
+    private void searchTyped(TerminalEvent<?> te) {
+        if (findTextInput != null && !findTextInput.getText().equals(searchedText)) {
+            searchOnTextChanged.valueChanged(te, findTextInput);
+        }
+        // only to a component that takes keys (a MarkdownView, a list, a tree). Plain text takes none: the keys stay
+        // in the box, and Esc ends the search. Focusing the pane instead doesn't help: a pane given focus gives it on to
+        // the child it last had, which is this box (docs/ARCHITECTURE.md, 4.1)
+        Component<?> viewed = componentBeingViewed != null ? componentBeingViewed : srcOfText;
+        if (ToFocusable.UTIL.isFocusable(viewed)) {
+            te.getEventBus().raiseEvent(RequestFocusEvent.fromSource(viewed));
+        }
+        te.getEventBus().raiseEvent(new RequestUpdateCanvasEvent(this));
+    }
+
+    /**
+     * Returns the scroll pane searched, when the view is a ScrollableComponent's (it always is in Mizzen); else null.
+     * Used to put the reader's place back with the pane's scroll bars (attachComponentWithHilightedTextIfNeeded).
+     */
+    private ScrollableComponent pane() {
+        return viewComp instanceof ScrollableComponent.ViewOfPane ? ((ScrollableComponent.ViewOfPane) viewComp).pane() : null;
     }
 
     private Color textInputSelectedColor() {
@@ -318,7 +404,7 @@ public class SearchFunctionForScrollableComponent extends ComponentWithFocus<But
     
 
     private void setInFindMode(TerminalEvent<?> te) {
-        setInFindMode(te, findTextInput == null);
+        setInFindMode(te.getEventBus(), findTextInput == null);
     }
 
     private void removeFindTextInput(EventBus eventBus) {
@@ -329,6 +415,7 @@ public class SearchFunctionForScrollableComponent extends ComponentWithFocus<But
             eventBus.raiseEvent(new RequestReleaseFocusEvent(textInput));
             eventBus.raiseEvent(new RequestHideCursorEvent(textInput));
             SearchFunctionForScrollableComponent.this.finishSearchInputEventHandler = null;     // ESC no longer ends a search
+            searchedText = null;
             this.getWrappedComponent().remove(textInput);
             addRemoveNavButtonsOnSearchResults(null);
             viewComp.refreshFooter();
@@ -372,7 +459,7 @@ public class SearchFunctionForScrollableComponent extends ComponentWithFocus<But
     }
 
 
-    private void setInFindMode(TerminalEvent<?> te, boolean enable) {
+    private void setInFindMode(EventBus eventBus, boolean enable) {
 
         if (enable) {
 
@@ -387,6 +474,7 @@ public class SearchFunctionForScrollableComponent extends ComponentWithFocus<But
                 findTextInput.setText("");
             }
             this.getWrappedComponent().addComponent(findTextInput);
+            findTextInput.onEnter(this::searchTyped);
 
             finishSearchInputEventHandler = RequestUpdateCanvasEvent.UTIL.wrapEventHandlerWithCanvasUpdate(
                                                                 new KeyInputEventHandler(Keys.ESC_KEYSTROKE, 
@@ -396,7 +484,7 @@ public class SearchFunctionForScrollableComponent extends ComponentWithFocus<But
                                                                                                 if (findTextInput != null) {
                                                                                                     findTextInput.setText("");
                                                                                                 }
-                                                                                                setInFindMode(te, false);
+                                                                                                setInFindMode(te.getEventBus(), false);
                                                                                                 srcOfText.clearHilights();
                                                                                                 te.getEventBus().asynch( (te1) -> removeFindTextInput(te1.getEventBus()));
                                                                                                 lastFindText = null;
@@ -404,20 +492,22 @@ public class SearchFunctionForScrollableComponent extends ComponentWithFocus<But
                                                                                         }));
             // (ESC reaches it through onKey while the search box is open)
 
-            updateTitleOnTextChangedHandler = new TimerControlledOnValueChangedEventHandler<String>(findTextInput) {
+            searchOnTextChanged = new TimerControlledOnValueChangedEventHandler<String>(findTextInput) {
                 @Override
                 public void valueChanged(TerminalEvent<?> te,  HasValue<String> source) {
                     //Logging.info("----------------------------------------------------");
                     ElapsedTime elapsedTime = new ElapsedTime();
                     String newValue = source.getValue();
-                    setStatsMessage(newValue);
+                    if (newValue != null && newValue.equals(searchedText)) {
+                        return;                 // searched already (Enter, before the timer fired): keep the reader's match
+                    }
+                    searchedText = newValue;
 
                     srcOfText.clearHilights();
 
                     //Logging.info("SearchFunction after clear hilites: " + elapsedTime.recalcElapsed());
 
                     if (newValue == null || newValue.length() < minSearchLength) {
-                        setStatsMessage("");
                         addRemoveNavButtonsOnSearchResults(null);
                         te.getEventBus().raiseEvent( new RequestUpdateCanvasEvent(SearchFunctionForScrollableComponent.this) );
                         return;
@@ -464,20 +554,16 @@ public class SearchFunctionForScrollableComponent extends ComponentWithFocus<But
 
                         copyAndHiliteResultIntoViewer.run();
 
-                        scrollToSearchItem(0);  // <-- TODO: should change this hilite closest to current position
+                        scrollToSearchItem(firstMatchFromView());
 
                         //Logging.info("SearchFunction after addHilitedRegion: " + elapsedTime.recalcElapsed());
 
                         if (SearchFunctionForScrollableComponent.this.currentSearchResult.isComplete()) {
-                            setStatsMessage("Search result: " + newValue + " (" + searchResult.size() + ")");
                             busyIndicator.setText(" ");
-                        } else {
-                            setStatsMessage("Search result: " + newValue + " (" + searchResult.size() + ") .. ");
                         }
 
                         te.getEventBus().raiseEvent( new RequestUpdateCanvasEvent(SearchFunctionForScrollableComponent.this) );
                     } else {
-                        setStatsMessage("");
                         te.getEventBus().raiseEvent( new RequestUpdateCanvasEvent(SearchFunctionForScrollableComponent.this) );
                     }
 
@@ -506,7 +592,7 @@ public class SearchFunctionForScrollableComponent extends ComponentWithFocus<But
 
                                     if (searchResult == null || searchResult.size()==0) {
                                         searchResult = partialResult;
-                                        scrollToSearchItem(0);
+                                        scrollToSearchItem(firstMatchFromView());
                                     } else {
                                         searchResult.addAll(partialResult);
                                     }
@@ -518,10 +604,7 @@ public class SearchFunctionForScrollableComponent extends ComponentWithFocus<But
                                             updateFindStatsDetails();
                                             addRemoveNavButtonsOnSearchResults(searchResult);
 
-                                            if (SearchFunctionForScrollableComponent.this.currentSearchResult.isComplete()) {
-                                                setStatsMessage("Search result: " + newValue + " (" + searchResult.size() + ")");
-                                            } else {
-                                                setStatsMessage("Search result: " + newValue + " (" + searchResult.size() + ") .. ");
+                                            if (!SearchFunctionForScrollableComponent.this.currentSearchResult.isComplete()) {
                                                 busyIndicator.setText(spinner.spin());
                                             }
                                             te2.getEventBus().raiseEvent(new RequestUpdateCanvasEvent(this));
@@ -538,28 +621,29 @@ public class SearchFunctionForScrollableComponent extends ComponentWithFocus<But
                 }
             };
 
-            updateTitleOnTextChangedHandler.setTimerDelayMillis(750);
-            updateTitleOnTextChangedHandler.setMaxStarvationTime(20000);
+            searchOnTextChanged.setTimerDelayMillis(750);
+            searchOnTextChanged.setMaxStarvationTime(20000);
 
-            te.getEventBus().appendEventHandler(updateTitleOnTextChangedHandler);
+            eventBus.appendEventHandler(searchOnTextChanged);
  
-            te.getEventBus().asynch((te2)-> {
+            eventBus.asynch((te2)-> {
                                             onViewCompResized.resize(viewComp);
                                             te2.getEventBus().asynch((t)->findTextInput.requestFocus(t));
                                           });
         } else {
-            findTextInput.requestReleaseFocus(te);
+            eventBus.raiseEvent(new RequestReleaseFocusEvent(findTextInput));
             copyAndHiliteResultIntoViewer = ()->{};
             if (searchResult != null) {
                 searchResult.clear();
             }
         }
-        te.getEventBus().raiseEvent( new RequestUpdateCanvasEvent(this));
+        eventBus.raiseEvent( new RequestUpdateCanvasEvent(this));
     }
 
     private void addRemoveNavButtonsOnSearchResults(Collection<Rectangle> searchResult) {
         //
-        if (searchResult != null && searchResult.size()>1) {
+        // from one match: "1 of 1" says the search found it, as the title no longer does
+        if (searchResult != null && searchResult.size() > 0) {
             if (!getWrappedComponent().containsChild(prevNextPanel)) {
                 getWrappedComponent().insertComponent(0,prevNextPanel);
             }
@@ -572,10 +656,6 @@ public class SearchFunctionForScrollableComponent extends ComponentWithFocus<But
         }
     }
 
-    private void setStatsMessage(String message) {
-        viewComp.setTitle(message);
-    }
-
     private static void attachComponentWithHilightedTextIfNeeded(SearchableView viewComp, SearchFunctionForScrollableComponent finder) {
 
         if (finder.srcOfText != null) {
@@ -585,6 +665,10 @@ public class SearchFunctionForScrollableComponent extends ComponentWithFocus<But
         if (!(viewComp.getComponentBeingViewed() instanceof HilitingComponent)) {
 
             Component<?> componentBeingViewed = viewComp.getComponentBeingViewed();
+            // the reader's place: showing a new component starts the view at its top, and this is the same text
+            Position place = viewComp.getViewPort().getOffsetIntoSource();
+            int row = place.getRow();
+            int col = place.getCol();
             
             // important!!  you must do this operation first!
             // 1) Need to remove componentBeingViewed from viewComp
@@ -600,6 +684,11 @@ public class SearchFunctionForScrollableComponent extends ComponentWithFocus<But
             // attach to viewComp
             viewComp.setComponentBeingViewed(hilitingComponent);
             finder.componentBeingViewed = componentBeingViewed;
+            if (finder.pane() != null) {
+                finder.pane().setViewOffset(row, col);                     // the scroll bars too
+            } else {
+                viewComp.getViewPort().setViewOffset(row, col);
+            }
 
             CustomComponentDrawFunction defaultDrawFunction = viewComp.getViewPort().getSegmentsDrawFunction();
 

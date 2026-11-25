@@ -823,9 +823,21 @@ public class ScrollableComponent  extends ComponentWithFocus<Composite, Scrollab
 
     }
     
+    /**
+     * The view of this pane that its search (SearchFunctionForScrollableComponent) works through. The search, in this
+     * package, also reaches the pane itself by it: to keep the reader's place, scroll bars and all, when it puts the
+     * shown component in a highlighting one.
+     */
+    abstract class ViewOfPane implements SearchableView {
+        /** Returns the pane this is the view of. */
+        ScrollableComponent pane() {
+            return ScrollableComponent.this;
+        }
+    }
+
     @Override
     public SearchableView asSearchableView() {
-        return new SearchableView() {
+        return new ViewOfPane() {
 
             @Override
             public int getHeight() {
