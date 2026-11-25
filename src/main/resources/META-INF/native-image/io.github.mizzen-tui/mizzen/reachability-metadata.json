@@ -525,6 +525,30 @@
           "name": "data"
         },
         {
+          "name": "dataBitOffset"
+        },
+        {
+          "name": "pixelBitStride"
+        },
+        {
+          "name": "scanlineStride"
+        },
+        {
+          "name": "type"
+        }
+      ],
+      "jniAccessible": true,
+      "type": "sun.awt.image.BytePackedRaster"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "fields": [
+        {
+          "name": "data"
+        },
+        {
           "name": "dataOffsets"
         },
         {
@@ -539,6 +563,30 @@
       ],
       "jniAccessible": true,
       "type": "sun.awt.image.IntegerComponentRaster"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "fields": [
+        {
+          "name": "data"
+        },
+        {
+          "name": "dataOffsets"
+        },
+        {
+          "name": "pixelStride"
+        },
+        {
+          "name": "scanlineStride"
+        },
+        {
+          "name": "type"
+        }
+      ],
+      "jniAccessible": true,
+      "type": "sun.awt.image.ShortComponentRaster"
     },
     {
       "condition": {
@@ -965,6 +1013,30 @@
       "condition": {
         "typeReached": "java.awt.image.ColorModel"
       },
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ],
+      "type": "sun.java2d.loops.OpaqueCopyAnyToArgb"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ],
+      "type": "sun.java2d.loops.OpaqueCopyArgbToAny"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
       "jniAccessible": true,
       "methods": [
         {
@@ -978,6 +1050,90 @@
         }
       ],
       "type": "sun.java2d.loops.ScaledBlit"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ],
+      "type": "sun.java2d.loops.SetDrawLineANY"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ],
+      "type": "sun.java2d.loops.SetDrawPathANY"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ],
+      "type": "sun.java2d.loops.SetDrawPolygonsANY"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ],
+      "type": "sun.java2d.loops.SetDrawRectANY"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ],
+      "type": "sun.java2d.loops.SetFillPathANY"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ],
+      "type": "sun.java2d.loops.SetFillRectANY"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ],
+      "type": "sun.java2d.loops.SetFillSpansANY"
     },
     {
       "condition": {
@@ -1124,6 +1280,126 @@
           "parameterTypes": []
         }
       ],
+      "type": "sun.java2d.loops.XorCopyArgbToAny"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ],
+      "type": "sun.java2d.loops.XorDrawGlyphListAAANY"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ],
+      "type": "sun.java2d.loops.XorDrawGlyphListANY"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ],
+      "type": "sun.java2d.loops.XorDrawLineANY"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ],
+      "type": "sun.java2d.loops.XorDrawPathANY"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ],
+      "type": "sun.java2d.loops.XorDrawPolygonsANY"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ],
+      "type": "sun.java2d.loops.XorDrawRectANY"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ],
+      "type": "sun.java2d.loops.XorFillPathANY"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ],
+      "type": "sun.java2d.loops.XorFillRectANY"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ],
+      "type": "sun.java2d.loops.XorFillSpansANY"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ],
       "type": "sun.java2d.marlin.DMarlinRenderingEngine"
     },
     {
@@ -1211,6 +1487,33 @@
   ],
   "resources": [
     {
+      "bundle": "sun.awt.resources.awt",
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      }
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "glob": "sun/awt/resources/awt_en.properties",
+      "module": "java.desktop"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "glob": "sun/awt/resources/awt_en_CA.properties",
+      "module": "java.desktop"
+    },
+    {
+      "condition": {
+        "typeReached": "java.awt.image.ColorModel"
+      },
+      "glob": "sun/java2d/cmm/profiles/*.pf",
+      "module": "java.desktop"
+    },
+    {
       "condition": {
         "typeReached": "javax.imageio.ImageIO"
       },
@@ -1239,26 +1542,6 @@
         "typeReached": "javax.imageio.ImageIO"
       },
       "glob": "META-INF/services/javax.imageio.spi.ImageWriterSpi"
-    },
-    {
-      "condition": {
-        "typeReached": "java.awt.image.ColorModel"
-      },
-      "glob": "sun/awt/resources/awt_en.properties",
-      "module": "java.desktop"
-    },
-    {
-      "condition": {
-        "typeReached": "java.awt.image.ColorModel"
-      },
-      "glob": "sun/awt/resources/awt_en_CA.properties",
-      "module": "java.desktop"
-    },
-    {
-      "bundle": "sun.awt.resources.awt",
-      "condition": {
-        "typeReached": "java.awt.image.ColorModel"
-      }
     }
   ]
 }
