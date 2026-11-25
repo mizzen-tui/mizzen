@@ -29,7 +29,7 @@ for arch in $arches; do
         docker image inspect "$tag" >/dev/null 2>&1 || tag=$image
         say ""
         say "$NAME ($arch) on ${image%%@*}"
-        report=$(docker run --rm -t --platform "$(docker_platform_for "$arch")" -v "$out:/app:ro" "$tag" sh -c "
+        report=$(docker run --rm -t --platform "$(docker_platform_for "$arch")" -v "$out:/app:ro" -v "$PROJECT_DIR:/project:ro" "$tag" sh -c "
             cd /app
             for f in $NAME *.so; do
                 [ -e \"\$f\" ] || continue
@@ -42,7 +42,9 @@ for arch in $arches; do
             if $RAW < /dev/tty 2>/dev/null; then stty sane < /dev/tty; echo 'ok stty takes the raw-mode flags'; else echo 'FAIL stty refuses the raw-mode flags'; fi
             stty rows 30 cols 110 < /dev/tty
             # --foreground: in timeout's own process group a terminal app is stopped by the kernel as it reads /dev/tty
-            timeout --foreground -k 3 $SMOKE_SECONDS ./$NAME $SMOKE_ARGS > /tmp/smoke.out 2>&1
+            # started in the project's folder (read-only), so a file SMOKE_ARGS names is found as it is on this machine
+            cd /project
+            timeout --foreground -k 3 $SMOKE_SECONDS /app/$NAME $SMOKE_ARGS > /tmp/smoke.out 2>&1
             code=\$?
             stty sane < /dev/tty 2>/dev/null
             if [ \$code = 124 ] || [ \$code = 0 ]; then echo \"ok started, still running after ${SMOKE_SECONDS}s (or ended well: exit \$code)\"; elif [ \$code = 137 ]; then echo \"FAIL it ignored SIGTERM and was killed: \$(tail -c 600 /tmp/smoke.out | tr -d '\\033' | tr '\\r\\n' '  ')\"; else echo \"FAIL exit \$code: \$(tail -c 600 /tmp/smoke.out | tr -d '\033' | tr '\r\n' '  ')\"; fi
