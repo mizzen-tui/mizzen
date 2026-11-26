@@ -239,6 +239,18 @@ public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFo
     }
 
     /**
+     * Returns the name of the document showing, as its source names it: "README.md", then "docs/BUILDING.md" after a
+     * link to it, then "README.md" again after Back. A view made from Markdown text (new MarkdownView(markdown)) has
+     * no name: "". With onDocumentShown, it tells an app which document a link or Back has shown:
+     * <pre>
+     *     view.onDocumentShown(() -&gt; files.select(view.path()));
+     * </pre>
+     */
+    public String path() {
+        return path;
+    }
+
+    /**
      * Returns the headings of the document showing, top to bottom, each with its level, words and id: what a table
      * of contents is made from. The same as document().headings().
      * <pre>

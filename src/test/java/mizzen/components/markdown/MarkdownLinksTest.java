@@ -142,6 +142,18 @@ public class MarkdownLinksTest extends TestCase {
         assertEquals("A", firstLine());
     }
 
+    public void testPathNamesTheDocumentShowingWhenItsListenersHear() {
+        assertEquals("before any link", "README.md", view.path());
+        List<String> shown = new ArrayList<String>();
+        view.onDocumentShown(() -> shown.add(view.path()));
+        clickLink("docs/A.md");
+        clickLink("B.md");
+        view.history().back();
+        view.history().back();
+        assertEquals("[docs/A.md, docs/B.md, docs/A.md, README.md]", shown.toString());
+        assertEquals("no document, only text", "", new MarkdownView("# A").path());
+    }
+
     public void testOpenByCode() {
         view.open("docs/B.md");
         assertEquals("B", firstLine());
