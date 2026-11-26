@@ -1,5 +1,6 @@
 package mizzen.components.markdown;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -131,6 +132,8 @@ public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFo
     private MarkdownPictures pictures = null;                                  // pictures(..); null: images are their words
     private DocumentSource source = null;                                      // where documents are read from; null: plain text, nothing to open
     private String path = "";                                                  // the document showing, as source names it
+    private boolean coming = false;                                            // the document showing is on its way: a page saying so shows
+    private int asking = 0;                                                    // documents asked for: an answer to an older one is dropped
     private final History<MarkdownPlace> history = new History<MarkdownPlace>(this::here, this::showPlace);   // the places gone to
     private boolean keepsHistory = true;                                       // keepHistory(..)
     private boolean showsName = true;                                          // showName(..)
@@ -224,12 +227,15 @@ public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFo
 
     /**
      * Reads documents from newSource from now on: the one showing is read again from it, and links open from it.
+     * A source that answers later (DocumentSource.fetch) shows a page saying the document is on its way, then the
+     * document when it comes; its pictures are their words until they come.
      * <pre>
      *     MarkdownView.reading("index.md").readFrom(DocumentSource.resources(MyApp.class, "help"));
      * </pre>
      */
     public MarkdownView readFrom(DocumentSource newSource) {
         source = Objects.requireNonNull(newSource);
+        asking++;                                                              // a document still coming from the old source is dropped
         if (pictures != null) {                                                // those read were the old source's
             pictures = pictures.again();
         }
@@ -244,7 +250,7 @@ public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFo
      */
     public MarkdownDocument document() {
         if (document == null) {
-            document = read(path);
+            document = fetched(path, this::relayOut);
         }
         return document;
     }
@@ -441,7 +447,7 @@ public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFo
         } else {
             showPlace(place);
         }
-        return id.isEmpty() || document().blockOf(id) >= 0;
+        return id.isEmpty() || coming || document().blockOf(id) >= 0;      // on its way: shown at id when it comes
     }
 
     /**
@@ -479,8 +485,10 @@ public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFo
      * </pre>
      * An image in the middle of a sentence stays its words. The picture is read from the view's DocumentSource,
      * relative to the document showing (as a link to another document is), once: a resize draws it again from what
-     * was read. A click on it does what a click on its words does: a link around it opens the link's target; with no
-     * link, its own name goes to the onLink handlers (an app can show it full size).
+     * was read. A picture from a source that answers later is its words until it comes, then the document is laid
+     * out again with it, the reader's place kept. A click on it does what a click on its words does: a link around
+     * it opens the link's target; with no link, its own name goes to the onLink handlers (an app can show it full
+     * size).
      * <p/>
      * Anything that isn't a picture ImageIO can read stays its words: no such file, an SVG, an image at an http
      * address. An animated GIF shows its first frame. Off, images are their words, as with no pictures at all, and
@@ -529,6 +537,8 @@ public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFo
      * </pre>
      */
     public MarkdownView setMarkdown(String markdown) {
+        asking++;                                                              // a document still coming is dropped: this text replaces it
+        coming = false;
         document = MarkdownParser.parse(markdown);
         relayOut();
         for (Runnable listener : new ArrayList<Runnable>(documentShown)) {
@@ -633,13 +643,26 @@ public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFo
     private void showPlace(MarkdownPlace place) {
         if (!place.anchor.document.equals(path)) {
             path = place.anchor.document;
-            document = read(path);
+            document = fetched(path, () -> {                   // a document that comes later: shown then
+                relayOut();
+                shown(place);
+            });
             relayOut();
             onNewDocument.run();
             paneChanged.run();
-            for (Runnable listener : new ArrayList<Runnable>(documentShown)) {
-                listener.run();
+            if (coming) {
+                return;                                         // the listeners and the scroll wait for the document
             }
+            shown(place);
+            return;
+        }
+        scrollTo(place);
+    }
+
+    /** Tells the onDocumentShown listeners that the document showing has come, then scrolls to place in it. */
+    private void shown(MarkdownPlace place) {
+        for (Runnable listener : new ArrayList<Runnable>(documentShown)) {
+            listener.run();
         }
         scrollTo(place);
     }
@@ -712,10 +735,35 @@ public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFo
         fitTo(width);
     }
 
-    /** Returns the document at documentPath, read from the source; one that isn't there is a page saying so. */
-    private MarkdownDocument read(String documentPath) {
-        String text = source.read(documentPath);
-        return MarkdownParser.parse(text != null ? text : "# Not found\n\nThere is no " + documentPath);
+    /**
+     * Returns the document at documentPath, fetched from the source; one that isn't there is a page saying so.
+     * <p/>
+     * A source that answers at once (files, resources, text: DocumentSource.fetch's default) gives the document now,
+     * as it always has. One that answers later gives a page saying the document is on its way (coming is then true);
+     * when the document comes, it becomes the one showing and late runs (lay out, scroll). An answer for a document
+     * asked for before another one (the reader went on, a new source, new text) is dropped.
+     * <pre>
+     *     document = fetched("docs/BUILDING.md", this::relayOut);
+     * </pre>
+     */
+    private MarkdownDocument fetched(String documentPath, Runnable late) {
+        int ask = ++asking;
+        MarkdownDocument[] atOnce = {null};
+        boolean[] returned = {false};
+        source.fetch(documentPath, (bytes) -> {
+            String text = bytes == null ? null : new String(bytes, StandardCharsets.UTF_8);
+            MarkdownDocument came = MarkdownParser.parse(text != null ? text : "# Not found\n\nThere is no " + documentPath);
+            if (!returned[0]) {
+                atOnce[0] = came;
+            } else if (ask == asking) {
+                document = came;
+                coming = false;
+                late.run();
+            }
+        });
+        returned[0] = true;
+        coming = atOnce[0] == null;
+        return coming ? MarkdownParser.parse("*Loading " + documentPath + " ...*") : atOnce[0];
     }
 
     // "B.md" from docs/A.md is docs/B.md, "../README.md" is README.md
@@ -946,7 +994,12 @@ public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFo
         if (name == null || name.isEmpty() || name.contains("://") || name.startsWith("data:")) {
             return false;                                                      // words, an http address
         }
-        Component<?> picture = pictures.drawn(relativeToShowing(name), source, width);
+        MarkdownPictures asked = pictures;
+        Component<?> picture = pictures.drawn(relativeToShowing(name), source, width, () -> {
+            if (pictures == asked && laidOutTo > 0) {                         // came later: laid out again with it
+                relayOut();
+            }
+        });
         if (picture == null) {
             return false;
         }

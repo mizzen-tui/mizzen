@@ -28,7 +28,9 @@ final class MarkdownPictures {
 
     private final ImageRenderRequest how;               // the app's: copied for each picture, never changed
     private final int maxRows;
-    private final Map<String, BufferedImage> kept = new HashMap<String, BufferedImage>();   // read, by name; null: not a picture
+    private static final BufferedImage COMING = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);  // a marker: asked for, not here yet
+
+    private final Map<String, BufferedImage> kept = new HashMap<String, BufferedImage>();   // read, by name; null: not a picture; COMING: on its way
 
     /** Pictures drawn as how says, at most maxRows high. */
     MarkdownPictures(ImageRenderRequest how, int maxRows) {
@@ -43,18 +45,28 @@ final class MarkdownPictures {
 
     /**
      * Returns the picture named name drawn to width (or narrower, if maxRows makes it so), keeping its proportions;
-     * null when source has nothing by that name or it is not a picture ImageIO can read (an SVG, a text file). Each
-     * name is read once: a resize draws it again from what was read.
+     * null when source has nothing by that name, it is not a picture ImageIO can read (an SVG, a text file), or it is
+     * still on its way. Each name is fetched once: a resize draws it again from what was read, and a name asked for
+     * again while its fetch is out is not fetched again. When a picture comes later (the source's fetch answers
+     * after it returns), arrived runs, so the view can lay the document out again with it.
      * <pre>
-     *     Component&lt;?&gt; drawn = pictures.drawn("docs/img/arch.png", source, 80);   // 80 wide, as high as it needs
+     *     Component&lt;?&gt; drawn = pictures.drawn("docs/img/arch.png", source, 80, this::relayOut);   // 80 wide
      * </pre>
      */
-    Component<?> drawn(String name, DocumentSource source, int width) {
+    Component<?> drawn(String name, DocumentSource source, int width, Runnable arrived) {
         if (!kept.containsKey(name)) {
-            kept.put(name, read(source.bytes(name)));
+            kept.put(name, COMING);
+            boolean[] returned = {false};
+            source.fetch(name, (bytes) -> {
+                kept.put(name, read(bytes));
+                if (returned[0]) {                      // it came later: the view lays out again
+                    arrived.run();
+                }
+            });
+            returned[0] = true;
         }
         BufferedImage image = kept.get(name);
-        if (image == null || width < 1) {
+        if (image == null || image == COMING || width < 1) {
             return null;
         }
         // a cell is about twice as tall as it is wide: a picture w wide and h high is width * h / w / 2 rows high

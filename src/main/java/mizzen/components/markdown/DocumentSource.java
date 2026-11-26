@@ -8,7 +8,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.function.Function;
+
+import mizzen.events.EventBus;
 
 /**
  * Where a MarkdownView fetches what a document names: the document itself, the documents its links open, and its
@@ -24,6 +27,9 @@ import java.util.function.Function;
  * </pre>
  * One method, bytes, makes a source, so any function from a name to bytes is one. A function to text is not:
  * texts(..) makes it one.
+ * <p/>
+ * A source that can't answer at once (a pipe to another process, the network) answers later instead: its fetch
+ * returns at once and gives the bytes when they come, and the view shows the document's words meanwhile. See fetch.
  * <p/>
  * A native binary (GraalVM) keeps only the resources it was told about: an app reading its documents or pictures with
  * resources(..) must have them in its native config, listed or traced, before the binary is built (see native/).
@@ -45,8 +51,60 @@ public interface DocumentSource {
     }
 
     /**
+     * Fetches the bytes named path and gives them to onFetched, once, on the event bus thread; null: there is
+     * nothing by that name, or they could not be fetched. This is how a MarkdownView asks for its documents and
+     * pictures.
+     * <p/>
+     * A source that has the bytes at hand answers at once, inside this call, as this default does: every source
+     * that only has bytes(..) answers that way, as it always has. A source that must wait (for another process, the
+     * network) returns at once, without calling onFetched, and calls it when the bytes come. It gives them to the
+     * event bus thread, because the view, like every component, is changed only there. answeringOn(bus) does that
+     * for a source whose answers come on a thread of its own. Mizzen starts no thread for it, and waits for nothing:
+     * how many fetches run at once, and how long one may take, are the source's to decide.
+     * <pre>
+     *     public void fetch(String path, Consumer&lt;byte[]&gt; onFetched) {   // a source asking another process
+     *         waiting.put(path, onFetched);                              // its reader thread calls it later
+     *         events.send("need", path);
+     *     }
+     * </pre>
+     */
+    default void fetch(String path, Consumer<byte[]> onFetched) {
+        onFetched.accept(bytes(path));
+    }
+
+    /**
+     * Returns this source with each answer that its fetch gives later handed to bus's thread, as fetch requires:
+     * for a source whose answers come on a thread of its own (the one reading a pipe, an http client's). A source
+     * that answers at once has no need of it. bytes and read stay this source's own.
+     * <pre>
+     *     view.readFrom(new PipeSource(events).answeringOn(bus));
+     * </pre>
+     */
+    default DocumentSource answeringOn(EventBus bus) {
+        Objects.requireNonNull(bus);
+        DocumentSource from = this;
+        return new DocumentSource() {
+            @Override
+            public byte[] bytes(String path) {
+                return from.bytes(path);
+            }
+
+            @Override
+            public String read(String path) {
+                return from.read(path);
+            }
+
+            @Override
+            public void fetch(String path, Consumer<byte[]> onFetched) {
+                from.fetch(path, (bytes) -> bus.asynch((te) -> onFetched.accept(bytes)));
+            }
+        };
+    }
+
+    /**
      * Returns a source that asks this one first and other only when this one has nothing by a name: one source in
-     * front of another. Chains are allowed: a.orElse(b).orElse(c).
+     * front of another. Chains are allowed: a.orElse(b).orElse(c). A fetch asks other only once this one has
+     * answered with nothing, so either may answer later.
      * <pre>
      *     DocumentSource.of("stdin", piped).orElse(DocumentSource.files(folder))   // "stdin": the piped text; others: files
      * </pre>
@@ -65,6 +123,17 @@ public interface DocumentSource {
             public String read(String path) {                           // each source's own read: a text source keeps its text
                 String text = first.read(path);
                 return text != null ? text : other.read(path);
+            }
+
+            @Override
+            public void fetch(String path, Consumer<byte[]> onFetched) {
+                first.fetch(path, (bytes) -> {
+                    if (bytes != null) {
+                        onFetched.accept(bytes);
+                    } else {
+                        other.fetch(path, onFetched);
+                    }
+                });
             }
         };
     }
