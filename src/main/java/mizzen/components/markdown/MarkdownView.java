@@ -45,6 +45,12 @@ import mizzen.events.Registration;
 import mizzen.events.RequestUpdateCanvasEvent;
 import mizzen.events.TerminalEvent;
 import mizzen.events.focus.Focusable;
+import mizzen.events.keyboard.AsKeyboardHandler;
+import mizzen.events.keyboard.KeyEvent;
+import mizzen.events.keyboard.KeyInputEventHandler;
+import mizzen.events.keyboard.KeyboardHandler;
+import mizzen.events.keyboard.KeyStroke;
+import mizzen.events.keyboard.Keys;
 import mizzen.events.focus.ToFocusable;
 import mizzen.events.mouse.ApplicationMouseEvent;
 import mizzen.events.mouse.Clickable;
@@ -106,7 +112,7 @@ import mizzen.util.formatters.JavaSyntaxHilighterTextFormatter;
  * Tables are real TableComponents, drawn off to one side - pictures of tables: they take no clicks of
  * their own, so the view asks one what is at a spot (TableComponent.cellAt).
  */
-public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFocusable, Clickable {
+public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFocusable, AsKeyboardHandler, Clickable {
 
     /** a link to it goes Back, as ◀ does: [back](mizzen:back) in a document. A handler that wants it can take it */
     public static final String BACK = "mizzen:back";
@@ -161,8 +167,30 @@ public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFo
 
     // it takes focus, showing nothing: only a component that does is told where a click landed. Keys go on to its
     // parents (the pane scrolls). Focus arriving shows the part already in view - the whole of it would jump to the top.
+    // Alt-Left or Ctrl-Left goes back, and Alt-Right or Ctrl-Right forward, as in a browser, while the view keeps a
+    // history and has somewhere to go; otherwise the key goes on to the parents, so an app can use it. Both, because
+    // terminals differ: VS Code sends Ctrl's bytes for Alt-arrows, and PuTTY sends plain arrows for Ctrl-arrows. The
+    // view has no text cursor, so Ctrl-arrows have no other use here. A pane with no border has no ◀ ▶, so these keys
+    // are its way back (with an app's own keys, or a [back](mizzen:back) link).
+    private final KeyInputEventHandler historyKeys = new KeyInputEventHandler(
+            new KeyStroke[] { Keys.ALT_LEFT_KEYSTROKE, Keys.CTRL_LEFT_KEYSTROKE, Keys.ALT_RIGHT_KEYSTROKE, Keys.CTRL_RIGHT_KEYSTROKE },
+            (te) -> keepsHistory && (goesBack((KeyEvent) te) ? history.canGoBack() : history.canGoForward()),
+            (te) -> {
+                if (goesBack((KeyEvent) te)) {
+                    history.back();
+                } else {
+                    history.forward();
+                }
+            });
+
+    /** Says whether key is one of the keys for Back (Alt-Left, Ctrl-Left), not one for Forward. */
+    private static boolean goesBack(KeyEvent key) {
+        return key.isKeyStroke(Keys.ALT_LEFT_KEYSTROKE) || key.isKeyStroke(Keys.CTRL_LEFT_KEYSTROKE);
+    }
+
     private final LeafFocusBehaviour focus = LeafFocusBehaviour.of(this).look(LeafFocusBehaviour.Look.NONE)
             .showOnFocus(() -> showing.get())
+            .handleKeys(AsKeyboardHandler.UTIL.toKeyboardHandler(historyKeys))
             .handleEvents(linkHandlers.asConditionalEventHandler());
 
     private final StyledTextCellRenderer cells = new StyledTextCellRenderer(() -> null, this::getTheme);
@@ -446,7 +474,8 @@ public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFo
 
     /**
      * Says whether the view keeps the places links go to, for Back and Forward. true (the default): kept, with ◀ ▶
-     * on the pane's border once there is somewhere to go. false: the places kept so far are forgotten, and no arrows
+     * on the pane's border once there is somewhere to go, and Alt-Left and Alt-Right (or Ctrl-Left and Ctrl-Right)
+     * going back and forward while the view has focus. false: the places kept so far are forgotten, and no arrows
      * show. Links still open documents and go to headings either way; without a history there is no way back.
      * <pre>
      *     MarkdownView heading = new MarkdownView(headingMarkdown).keepHistory(false);
@@ -705,6 +734,15 @@ public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFo
     @Override
     public Focusable asFocusable() {
         return focus.asFocusable();
+    }
+
+    /**
+     * Returns the view's keys while it has focus: Alt-Left or Ctrl-Left for Back, Alt-Right or Ctrl-Right for Forward,
+     * taken only when there is somewhere to go. Every other key goes on to the view's parents (the scroll pane scrolls with it).
+     */
+    @Override
+    public KeyboardHandler asKeyboardHandler() {
+        return focus.asKeyboardHandler();
     }
 
     @Override

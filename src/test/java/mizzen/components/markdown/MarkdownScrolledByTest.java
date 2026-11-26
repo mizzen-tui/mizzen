@@ -9,6 +9,11 @@ import mizzen.components.TextComponent;
 import mizzen.components.composite.VerticalPanel;
 import mizzen.components.scroll.ScrollView;
 import mizzen.components.scroll.ScrollableComponent;
+import mizzen.events.focus.RequestFocusEvent;
+import mizzen.events.focus.ToFocusable;
+import mizzen.events.keyboard.KeyEvent;
+import mizzen.events.keyboard.KeyStroke;
+import mizzen.events.keyboard.Keys;
 import mizzen.geom.Dimension;
 import mizzen.supportfortesting.SyncEventLoop;
 import junit.framework.TestCase;
@@ -23,6 +28,7 @@ public class MarkdownScrolledByTest extends TestCase {
     private final SyncEventLoop bus = new SyncEventLoop();
     private final Map<String, String> files = new HashMap<String, String>();
     private MarkdownView view;
+    private CompositeWithFocusManager root;          // what onScreen put the pane on
 
     // a.md: a heading, 40 short paragraphs, "## Part", then 20 more; b.md the same under "# Bee"
     @Override
@@ -42,7 +48,7 @@ public class MarkdownScrolledByTest extends TestCase {
 
     /** Puts pane on a root that the bus routes to; the caller sizes it. */
     private void onScreen(Component<?> pane) {
-        CompositeWithFocusManager root = new CompositeWithFocusManager();
+        root = new CompositeWithFocusManager();
         root.add(pane);
         bus.setRoot(root);
     }
@@ -128,5 +134,43 @@ public class MarkdownScrolledByTest extends TestCase {
         assertEquals("Bee", wordsAt(0));
         view.history().back();
         assertEquals(place, light.getTopRow());
+    }
+
+    // --- Alt-Left and Alt-Right, the keys for Back and Forward (a light pane has no ◀ ▶)
+
+    /** Gives the view focus, as a click would, then sends key to whatever has the keys, as the terminal would. */
+    private void pressInTheView(KeyStroke key) {
+        bus.deliver(new RequestFocusEvent(ToFocusable.UTIL.toFocusable(view)));
+        bus.deliver(new KeyEvent("test", key));
+        bus.drain();
+    }
+
+    public void testAltLeftGoesBackAndAltRightForward() {
+        ScrollView light = lightPane();
+        view.goTo("#part");
+        int place = light.getTopRow();
+        view.goTo("b.md");
+        pressInTheView(Keys.ALT_LEFT_KEYSTROKE);
+        assertEquals("back in a.md", "a.md", view.path());
+        assertEquals("at the place left", place, light.getTopRow());
+        pressInTheView(Keys.ALT_RIGHT_KEYSTROKE);
+        assertEquals("forward again", "b.md", view.path());
+    }
+
+    public void testWithNoHistoryKeptAltLeftDoesNothing() {
+        lightPane();
+        view.keepHistory(false);
+        view.goTo("b.md");
+        pressInTheView(Keys.ALT_LEFT_KEYSTROKE);
+        assertEquals("b.md", view.path());
+    }
+
+    public void testCtrlLeftAndCtrlRightGoBackAndForwardToo() {
+        lightPane();
+        view.goTo("b.md");
+        pressInTheView(Keys.CTRL_LEFT_KEYSTROKE);
+        assertEquals("a.md", view.path());
+        pressInTheView(Keys.CTRL_RIGHT_KEYSTROKE);
+        assertEquals("b.md", view.path());
     }
 }

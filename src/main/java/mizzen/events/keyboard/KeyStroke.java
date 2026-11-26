@@ -97,10 +97,26 @@ public class KeyStroke {
         this.altPressed = altPressed;
     }
 
+    /**
+     * Says whether Ctrl was held with this key: true for CTRL-A (byte 1) and CTRL-Left, false for A or Left. A key
+     * read from the terminal has it set by the parser; a named key in Keys has it set by its definition.
+     */
     public boolean isCtrlKey() {
         return this.ctrl;
     }
 
+    /**
+     * Sets whether Ctrl was held with this key. Only Keys calls it, while defining its named keys: a key the app
+     * gets is never changed afterwards.
+     */
+    void setCtrl(boolean ctrl) {
+        this.ctrl = ctrl;
+    }
+
+    /**
+     * Says whether Alt was held with this key: true for ALT-x (ESC then x) and ALT-Left, false for x or Left. A key
+     * read from the terminal has it set by the parser; a named key in Keys has it set by its definition.
+     */
     public boolean isAltKey() {
         return this.altPressed;
     }

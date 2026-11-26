@@ -1,275 +1,171 @@
 package mizzen.examples;
 
-import java.util.function.Consumer;
+import java.io.FileDescriptor;
+import java.io.FileInputStream;
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
-import mizzen.controlcodes.ControlCode;
-import mizzen.controlcodes.ControlCode.BaseTextControlCode;
-import mizzen.core.Canvas;
-import mizzen.core.TerminalScreen;
-import mizzen.events.CPREvent;
 import mizzen.events.ConditionalEventHandler;
-import mizzen.events.DSREvent;
 import mizzen.events.EventBus;
 import mizzen.events.EventBusImpl;
-import mizzen.events.EventHandler;
-import mizzen.events.TerminalEvent;
 import mizzen.events.TerminalEvent.IS_Event_TYPE;
 import mizzen.events.TerminalEvent.TYPE;
 import mizzen.events.keyboard.InputEventsProducer;
 import mizzen.events.keyboard.KeyEvent;
-import mizzen.events.keyboard.KeyInputEventHandler;
 import mizzen.events.keyboard.KeyStroke;
 import mizzen.events.keyboard.Keys;
-import mizzen.events.mouse.MouseEventOrchestrator;
-import mizzen.events.mouse.RawParsedFromConsoleMouseEvent;
-import mizzen.util.Logging;
 import mizzen.util.Stty;
 
 /**
- * Tests KeyInputEventsProducer.
- * 
+ * Shows what a terminal sends for each key, and the key Mizzen makes of it: for checking Mizzen's keys in a new
+ * terminal, and for finding the bytes of a key Keys doesn't know yet (Keys' definitions were found this way).
  * <p/>
- * 
- * Its also a good utility to display key codes when user presses a key.
- * 
- * <p/>
- * 
- * I used this class to help define the keys in the class ${Keys}
- * 
+ * Each read from the terminal is one line: the bytes, then the keys the parser made of them, with alt and ctrl when
+ * the key says so. A read that made no key says so: the bytes were dropped. The keys to try are listed once at the
+ * start. Escape doesn't quit, so it can be tested too: q or Ctrl-C ends it, and prints a summary to copy, with the
+ * terminal's name and which keys on the list were seen.
+ * <pre>
+ *     java -cp target/classes mizzen.examples.KeyInputEventsProducerTest
+ *
+ *     read  27 27 91 68         -&gt;  ALT-Left alt          Alt-Left: done
+ *     read  27 91 49 59 50 68   -&gt;  (no key: dropped)
+ * </pre>
  */
 public class KeyInputEventsProducerTest {
-    
-    
+
+    /** The keys to try, by what to press, each with the key Mizzen should make of it. */
+    private static final Map<String, KeyStroke> CHECKLIST = new LinkedHashMap<String, KeyStroke>();
+    static {
+        CHECKLIST.put("Left", Keys.LEFT_KEYSTROKE);
+        CHECKLIST.put("Right", Keys.RIGHT_KEYSTROKE);
+        CHECKLIST.put("Ctrl-Left", Keys.CTRL_LEFT_KEYSTROKE);
+        CHECKLIST.put("Ctrl-Right", Keys.CTRL_RIGHT_KEYSTROKE);
+        CHECKLIST.put("Alt-Left", Keys.ALT_LEFT_KEYSTROKE);
+        CHECKLIST.put("Alt-Right", Keys.ALT_RIGHT_KEYSTROKE);
+        CHECKLIST.put("Alt-Up", Keys.ALT_UP_KEYSTROKE);
+        CHECKLIST.put("Alt-Down", Keys.ALT_DOWN_KEYSTROKE);
+        CHECKLIST.put("Alt-1", KeyStroke.ALTKey('1'));
+        CHECKLIST.put("Alt-x", KeyStroke.ALTKey('x'));
+        CHECKLIST.put("Alt-Enter", Keys.ALT_ENTER_KEYSTROKE);
+        CHECKLIST.put("Alt-Tab", Keys.ALT_TAB_KEYSTROKE);
+        CHECKLIST.put("Esc", Keys.ESC_KEYSTROKE);
+    }
+
+    private static final Map<String, String> seen = new LinkedHashMap<String, String>();   // checklist name -> the bytes that made it
+    private static final List<String> others = new ArrayList<String>();                    // other reads, as printed
+    private static String lastRead = "";                                                    // the bytes of the latest read
+    private static int keysFromLastRead = 0;
+
+    /**
+     * Reads keys from the terminal in raw mode until q or Ctrl-C, printing each read and the keys made of it, then
+     * prints a summary and gives the terminal back as it was.
+     */
     public static void main(String[] args) throws Exception {
-
-        
-        Logging.setEnabled(true);
-        
-        TerminalScreen screen = TestsCommon.getTerminalScreenForTesting(args);
-
-        Canvas master_canvas = TestsCommon.getMasterCanvasForTesting(screen);
-        master_canvas.setSize(10, master_canvas.getWidth());
-        master_canvas.setEmptyChar(' ');
-
-        Consumer<String> status1Displayer = (msg) -> {
-            String msgFormatted = String.format("[  %-"+master_canvas.getWidth()+"s  ]", msg);
-            // System.err.println(msgFormatted);
-            master_canvas.t(master_canvas.getHeight()-5 , 3, msgFormatted);
-            master_canvas.refresh();
-        };
-        
-        Consumer<String> status1Displayer2 = (msg) -> {
-            String msgFormatted = String.format("[  %-"+master_canvas.getWidth()+"s  ]", msg);
-            // System.err.println(msgFormatted);
-            master_canvas.t(master_canvas.getHeight()-7 , 3, msgFormatted);
-            master_canvas.refresh();
-        };
-
-        Runnable textualizeMouseEnable = ()-> {
-            screen.add( new BaseTextControlCode(ControlCode.escape_CHR + "[?1000h"));
-            screen.add( new BaseTextControlCode(ControlCode.escape_CHR + "[?1003h"));
-            screen.add( new BaseTextControlCode(ControlCode.escape_CHR + "[?1015h"));
-            screen.add( new BaseTextControlCode(ControlCode.escape_CHR + "[?1006h"));
-        };
-
-        Runnable mouseEnableViaOrchestrator = ()-> {
-        	MouseEventOrchestrator.disableAllMouseModes(screen);
-        	MouseEventOrchestrator.enableMouseMode(screen);
-        	//MouseEventOrchestrator.disableAllMouseModes(screen);
-        };
-        
-        /*
-         * write("\x1b[?1000h")  # SET_VT200_MOUSE
-        write("\x1b[?1003h")  # SET_ANY_EVENT_MOUSE
-        write("\x1b[?1015h")  # SET_VT200_HIGHLIGHT_MOUSE
-        write("\x1b[?1006h")  # SET_SGR_EXT_MODE_MOUSE
-         * 
-         * */
-        
-        Runnable normalMouseEnable = ()-> {
-            screen.add( ControlCode.SET_VT200_MOUSE );
-            screen.add( ControlCode.ENABLE_MOUSE_TRACKING );
-            //screen.add( ControlCode.SET_FOCUS_EVENT_MOUSE );
-            //screen.add( ControlCode.SET_BTN_EVENT_MOUSE );
-            screen.add( ControlCode.SET_ANY_EVENT_MOUSE );
-            screen.add( ControlCode.SET_EXT_MODE_MOUSE );
-            //screen.add( ControlCode.SET_EXT_MODE_MOUSE );
-        };
-        
-        
-        //textualizeMouseEnable.run();
-        //normalMouseEnable.run();
-        mouseEnableViaOrchestrator.run();
-        
-        // now flush to stdout
-        screen.refresh();
-        
-        master_canvas.t(1,1, "Keyboard Tester ");
-        
-        master_canvas.refresh();
-        
+        Stty.setRaw();
         EventBus eventBus = new EventBusImpl();
-        try {
-            InputEventsProducer keyInputEventsProducer = null;
-            try {
-                keyInputEventsProducer = new InputEventsProducer(eventBus);
-            } catch (Exception e) {
-                eventBus.stopConsuming();
-                return;
+        line("Keys check in " + terminalName() + ". Press each key on the list; q or Ctrl-C ends it.");
+        line("Escape takes half a second to show: Mizzen waits to see whether more bytes follow it.");
+        line("");
+        line("Keys to try: " + String.join("  ", CHECKLIST.keySet()));
+        line("");
+
+        // stdin, with each read printed before the parser sees it
+        FilterInputStream terminal = new FilterInputStream(new FileInputStream(FileDescriptor.in)) {
+            @Override
+            public int read(byte[] b, int off, int len) throws IOException {
+                int n = super.read(b, off, len);
+                if (n > 0) {
+                    noteReadEnded();
+                    StringBuilder bytes = new StringBuilder();
+                    for (int i = 0; i < n; i++) {
+                        bytes.append(b[off + i] & 0xff).append(' ');
+                    }
+                    lastRead = bytes.toString().trim();
+                    keysFromLastRead = 0;
+                    print(String.format("read  %-22s ->", lastRead));
+                }
+                return n;
             }
+        };
+        new InputEventsProducer(terminal, eventBus);
 
-            if (keyInputEventsProducer.isActive()) {
-
-                eventBus.appendEventHandler(new ConditionalEventHandler() {
-
-                    @Override
-                    public void handle(TerminalEvent<?> te) {
-                        status1Displayer2.accept(String.valueOf(te.getEventData()));
-                    }
-
-                    @Override
-                    public EventHandler canHandle(TerminalEvent<?> te) {
-                        if (te.getType().equals(TYPE.DEBUG))
-                            return this;
-                        return null;
-                    }
-                    
-                });
-                
-                
-                EventHandler terminate = new EventHandler() {
-
-                    @Override
-                    public void handle(TerminalEvent<?> te) {
-                        eventBus.stopConsuming();
-                        MouseEventOrchestrator.disableAllMouseModes(screen);
-                        screen.add(ControlCode.SHOW_CURSOR);
-                        screen.refresh();
-
-                        try {
-                            Stty.setCooked();
-                        } catch (Exception e) {
-                            e.printStackTrace();
-                        }
-
-                        if (te.getType().equals(TYPE.EXCEPTION)) {
-                            System.out.println("\n");
-                            ((Exception) te.getEventData()).printStackTrace();
-                        } else {
-                            // next refresh() is necessary to get cursor to be below
-                            // rendered canvas
-                            master_canvas.refresh();
-                        }
-                        return;
-                    }
-                };
-                
-                eventBus.appendEventHandler(new KeyInputEventHandler(Keys.CTRL_C_KEYSTROKE, terminate));
-                eventBus.appendEventHandler(new KeyInputEventHandler(Keys.ESC_KEYSTROKE, terminate));
-                eventBus.appendEventHandler(new ConditionalEventHandler.Impl(new IS_Event_TYPE(TYPE.EXCEPTION), terminate));
-                
-                
-                eventBus.appendEventHandler(new ConditionalEventHandler() {
-
-                    @Override
-                    public void handle(TerminalEvent<?> te) {
-
-                        
-                        if (te instanceof RawParsedFromConsoleMouseEvent) {
-                            status1Displayer.accept(  String.valueOf(te) );
-                            
-                            return;
-                        }
-                        if (te instanceof CPREvent || te instanceof DSREvent) {
-                            status1Displayer.accept(  String.valueOf(te) );
-                            return;
-                        }
-                        
-                        if (te instanceof DSREvent || te instanceof DSREvent) {
-                            status1Displayer.accept(  String.valueOf(te) );
-                            return;
-                        }
-                        
-                        KeyEvent ke = (KeyEvent) te;
-
-                        // eventBus.stopConsuming();
-
-                        KeyStroke A_key = new KeyStroke('A',"A");
-                        KeyStroke A2_key = new KeyStroke('A');
-                        
-                        if (A_key.equals(A2_key)) {
-                            status1Displayer.accept("A = A2");
-                        }
-                        
-                        if (A2_key.equals(A_key)) {
-                            status1Displayer.accept("A2 = A");
-                        }
-                        
-                        if (ke.isKeyStroke(A_key)) {
-                            status1Displayer.accept("A KEY HIT!!!");
-                        }
-                        
-                        if (ke.isKeyStroke(Keys.CTRL_K_KEYSTROKE)) {
-                            //status1Displayer.accept(  "Test cursor report" );
-                            screen.t("                         ");
-                            screen.add(ControlCode.CPR);
-                            screen.refresh();
-                        }
-
-                        if (ke.isKeyStroke(Keys.CTRL_L_KEYSTROKE)) {
-                            screen.t(" ");
-                            screen.add(ControlCode.DSR);
-                            screen.refresh();
-                        }
-                        
-                        
-                        if (ke.isKeyStroke(Keys.ESC_KEYSTROKE)) {
-                            status1Displayer.accept(ke.getKeyName() + " hit. Quitting..");
-                            MouseEventOrchestrator.disableAllMouseModes(screen);
-                            Logging.info("mouse disabled");
-                            terminate.handle(ke);
-                            System.out.println("Exited!!!");
-                            return;
-                        }
-                        if (1+1==3 && ke.isKeyStroke(Keys.CTRL_C_KEYSTROKE)) {
-                            status1Displayer.accept(ke.getKeyName() + " hit. Quitting.." + Keys.CTRL_C_KEYSTROKE.getName());
-                            MouseEventOrchestrator.disableAllMouseModes(screen);
-                            terminate.handle(ke);
-                            return;
-                        }
-
-                        status1Displayer.accept(String.valueOf(ke.getEventData()));
-                    }
-
-                    @Override
-                    public EventHandler canHandle(TerminalEvent<?> te) {
-                        if (te.getType().equals(TYPE.KEYPRESS))
-                            return this;
-                        if (te.getType().equals(TYPE.RAW_MOUSE))
-                            return this;
-                        if (te.getType().equals(TYPE.DSR_REPORT))
-                            return this;
-                        if (te.getType().equals(TYPE.CPR_REPORT))
-                            return this;
-                        return null;
-                    }
-                });
-
-               // keyInputEventsProducer.readThread.join();
-               // eventBus.stopConsuming();
-            } else {
-                eventBus.stopConsuming();
+        eventBus.appendEventHandler(new ConditionalEventHandler.Impl(new IS_Event_TYPE(TYPE.KEYPRESS), (te) -> {
+            KeyStroke key = ((KeyEvent) te).getKeyStroke();
+            keysFromLastRead++;
+            String shown = key.getName() + (key.isAltKey() ? " alt" : "") + (key.isCtrlKey() ? " ctrl" : "");
+            String done = "";
+            for (Map.Entry<String, KeyStroke> item : CHECKLIST.entrySet()) {
+                if (key.equals(item.getValue()) && !seen.containsKey(item.getKey())) {
+                    seen.put(item.getKey(), lastRead);
+                    done = "   " + item.getKey() + ": done";
+                }
             }
+            if (done.isEmpty()) {
+                others.add(lastRead + " -> " + shown);
+            }
+            print("  " + String.format("%-20s", shown) + done);
+            if (key.equals(Keys.CTRL_C_KEYSTROKE) || (key.getName().equals("q") && !key.isAltKey())) {
+                finish(eventBus);
+            }
+        }));
+    }
 
-            
-
-        } catch (Exception e) {
-            eventBus.stopConsuming();
-            Stty.setCooked();
-            System.out.println("");
-            e.printStackTrace();
+    /**
+     * Ends the line of the read before, saying so when it made no key.
+     */
+    private static void noteReadEnded() {
+        if (!lastRead.isEmpty()) {
+            if (keysFromLastRead == 0) {
+                print("  (no key: dropped)");
+                others.add(lastRead + " -> no key");
+            }
+            line("");
         }
     }
-    
 
+    /** Prints the summary for the owner to copy, gives the terminal back in cooked mode, and ends the program. */
+    private static void finish(EventBus eventBus) {
+        line("");
+        line("");
+        line("== Keys check: " + terminalName());
+        for (String name : CHECKLIST.keySet()) {
+            line(String.format("  %-11s %s", name, seen.containsKey(name) ? "ok    (" + seen.get(name) + ")" : "NOT SEEN"));
+        }
+        if (!others.isEmpty()) {
+            line("  other reads:");
+            for (String other : others) {
+                line("    " + other);
+            }
+        }
+        eventBus.stopConsuming();
+        try {
+            Stty.setCooked();
+        } catch (Exception cannot) {
+            line("Could not give the terminal back in cooked mode: run stty sane");
+        }
+        System.exit(0);
+    }
+
+    /** Returns the terminal's name as its environment gives it: TERM_PROGRAM (VS Code says vscode) and TERM. */
+    private static String terminalName() {
+        String program = System.getenv("TERM_PROGRAM");
+        String term = System.getenv("TERM");
+        return (program == null ? "" : program + ", ") + "TERM=" + (term == null ? "?" : term);
+    }
+
+    /** Prints text with no line end. The terminal is in raw mode, so a line end is \r\n: see line(..). */
+    private static synchronized void print(String text) {
+        System.out.print(text);
+        System.out.flush();
+    }
+
+    /** Prints text and a line end that works in raw mode (\r\n: back to the left, then down). */
+    private static synchronized void line(String text) {
+        System.out.print(text + "\r\n");
+        System.out.flush();
+    }
 }
