@@ -188,7 +188,7 @@ public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFo
      * </pre>
      */
     public MarkdownView(String path, Function<String, String> source) {
-        this(path, (DocumentSource) source::apply);
+        this(path, DocumentSource.texts(source));
     }
 
     /**

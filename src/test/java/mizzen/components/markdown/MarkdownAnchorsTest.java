@@ -130,7 +130,7 @@ public class MarkdownAnchorsTest extends TestCase {
 
     public void testNearTheEndItGoesAsFarAsTheEndAllows() {
         files.put("a.md", "# Top\n\nx\n\n## Last\n\nend");
-        view.readFrom(files::get);
+        view.readFrom(DocumentSource.texts(files::get));
         assertTrue(view.goTo("#last"));
         assertEquals("the document fits: nothing to scroll", 0, pane.getOffsetIntoSource().getRow());
     }
