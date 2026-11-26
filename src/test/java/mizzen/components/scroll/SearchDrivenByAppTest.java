@@ -8,6 +8,7 @@ import mizzen.events.focus.RequestFocusEvent;
 import mizzen.events.focus.ToFocusable;
 import mizzen.events.keyboard.KeyEvent;
 import mizzen.events.keyboard.KeyStroke;
+import mizzen.events.keyboard.KeyboardHandler;
 import mizzen.events.keyboard.Keys;
 import mizzen.geom.Dimension;
 import mizzen.supportfortesting.CanvasForTesting;
@@ -97,29 +98,73 @@ public class SearchDrivenByAppTest extends TestCase {
         assertTrue("the box still has the text: " + footer(), footer().contains("match"));
     }
 
-    public void testAfterEnterTheKeysAreTheDocumentsAgain() throws Exception {
+    /** the app around a reader: it hears the keys nothing inside used, and notes each Esc */
+    static class App extends VerticalPanel implements KeyboardHandler {
+        int escapes = 0;
+
+        @Override
+        public boolean onKey(KeyEvent ke) {
+            escapes++;
+            return true;
+        }
+
+        @Override
+        public boolean wantsKey(KeyEvent ke) {
+            return ke.isKeyStroke(Keys.ESC_KEYSTROKE);
+        }
+    }
+
+    private final App app = new App();
+
+    /**
+     * Shows 40 paragraphs in a MarkdownView, which takes keys as in a reader ("match" on line 3), in a pane 10 rows
+     * high, inside an app that hears what nothing inside used; the MarkdownView has the keys.
+     */
+    private void inAReader() throws Exception {
         StringBuilder markdown = new StringBuilder();
         for (int i = 1; i <= 40; i++) {
             markdown.append("line ").append(i).append(i == 3 ? " match" : "").append("\n\n");
         }
-        MarkdownView document = new MarkdownView(markdown.toString());       // takes keys, as in a reader
+        MarkdownView document = new MarkdownView(markdown.toString());
         ScrollableComponent reader = MarkdownView.inScrollPane(document);
         reader.resize(new Dimension.Simple(10, 70));
         pane = reader;
         search = SearchFunctionForScrollableComponent.addFinderToScrollable(reader);
+        app.add(reader);
         CompositeWithFocusManager readerRoot = new CompositeWithFocusManager();
-        readerRoot.add(0, 0, reader);
+        readerRoot.add(0, 0, app);
         CanvasForTesting.buildCanvasForTestingNoControlCodesInOutput().addComponentSegments(readerRoot);
         bus.setRoot(readerRoot);
         bus.deliver(new RequestFocusEvent(ToFocusable.UTIL.toFocusable(document)));
         bus.drain();
+    }
 
+    public void testAfterEnterTheKeysAreTheDocumentsAgain() throws Exception {
+        inAReader();
         searchFor("match");
         press(new KeyStroke('x'));
         assertFalse("x not typed into the box: " + footer(), footer().contains("matchx"));
         int before = top();
         press(Keys.PGDN_KEYSTROKE);
         assertTrue("PgDn scrolls the document", top() > before);
+    }
+
+    public void testEscInTheDocumentAfterEnterEndsTheSearch() throws Exception {
+        inAReader();
+        searchFor("match");
+        assertTrue("searching: " + footer(), footer().contains(" of "));
+        press(Keys.ESC_KEYSTROKE);
+        assertFalse("the box and count are gone: " + footer(), footer().contains("match") || footer().contains(" of "));
+        assertTrue("the pane's own footer again: " + footer(), footer().contains("PgDn") && footer().contains("Find"));
+    }
+
+    public void testEscEndingTheSearchIsNotTheAppsButTheNextIs() throws Exception {
+        inAReader();
+        searchFor("match");
+        press(Keys.ESC_KEYSTROKE);
+        assertEquals("the search took it", 0, app.escapes);
+        press(Keys.ESC_KEYSTROKE);
+        assertEquals("no search open: the app hears it", 1, app.escapes);
     }
 
     public void testNextAndPreviousGoThroughTheMatchesAndStopAtTheEnds() {

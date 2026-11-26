@@ -95,7 +95,16 @@ public class SearchFunctionForScrollableComponent extends ComponentWithFocus<But
         void appendOnResizeRule(CanResize resizeRule);
 
         void addFooterComponent(Component<?> component);
-        
+
+        /**
+         * Hears keys typed while the pane or what it shows has the keys, when nothing inside used them. The search
+         * gives it its Esc: after Enter the document has the keys, and the footer, beside the document rather than
+         * above it, would never hear an Esc typed there.
+         * <pre>
+         *     view.addKeyHandler(escEndsTheSearch);     // Esc in the document ends an open search
+         * </pre>
+         */
+        void addKeyHandler(ConditionalEventHandler keys);
     }
     
     public static interface AsSearchableView {
@@ -312,6 +321,7 @@ public class SearchFunctionForScrollableComponent extends ComponentWithFocus<But
         viewComp.addFooterComponent(finder);
         
         viewComp.appendOnResizeRule(finder.getResizeRule());
+        viewComp.addKeyHandler(finder.escEndsTheSearch());     // Esc after Enter, typed in the document
         return finder;
     }
 
@@ -323,6 +333,26 @@ public class SearchFunctionForScrollableComponent extends ComponentWithFocus<But
     /** Adds a search to a scroll pane's footer, its box 10 columns wide, and returns it: see the method above. */
     public static SearchFunctionForScrollableComponent addFinderToScrollable(AsSearchableView viewComp) {
         return addFinderToScrollable(viewComp.asSearchableView());
+    }
+
+    /**
+     * Returns what ends an open search on Esc, for the pane: an Esc typed in the document (which has the keys after
+     * Enter in the box) and not used there. With no search open it wants no key, so Esc goes on to the app as before.
+     * An Esc typed in the box itself is heard by the search bar first (see the constructor).
+     */
+    private ConditionalEventHandler escEndsTheSearch() {
+        return new ConditionalEventHandler() {
+            @Override
+            public EventHandler canHandle(TerminalEvent<?> te) {
+                return te instanceof KeyEvent && finishSearchInputEventHandler != null
+                        && finishSearchInputEventHandler.canHandle(te) != null ? this : null;
+            }
+
+            @Override
+            public void handle(TerminalEvent<?> te) {
+                finishSearchInputEventHandler.handle(te);
+            }
+        };
     }
 
     /**

@@ -895,6 +895,11 @@ public class ScrollableComponent  extends ComponentWithFocus<Composite, Scrollab
             public WindowViewComponent getViewPort() {
                 return ScrollableComponent.this.viewer;
             }
+
+            @Override
+            public void addKeyHandler(ConditionalEventHandler keys) {
+                ScrollableComponent.this.ownHandlers.appendEventHandler(keys);
+            }
         };
     }
 
