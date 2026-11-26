@@ -28,16 +28,29 @@ public final class MarkdownDocument {
     /** ANCHOR: an {@code <a id="setup">} or {@code <a name="setup">} in the text; no text of its own, its target the id */
     public enum RunStyle { PLAIN, BOLD, ITALIC, CODE, LINK, IMAGE, ANCHOR }
 
-    /** some text in one style; target: where a LINK or IMAGE points, an ANCHOR's id, else null */
+    /**
+     * Some text in one style. target: where a LINK or IMAGE points, an ANCHOR's id, else null. image: for a LINK that
+     * is an image and nothing else, the image's own name, else null:
+     * <pre>
+     *     [![Quick start](docs/img/quickstart.png)](QuickStart.java)   // LINK "Quick start", target QuickStart.java,
+     *                                                                  // image docs/img/quickstart.png
+     * </pre>
+     */
     public static final class Run {
         public final String text;
         public final RunStyle style;
         public final String target;
+        public final String image;
 
         Run(String text, RunStyle style, String target) {
+            this(text, style, target, null);
+        }
+
+        Run(String text, RunStyle style, String target, String image) {
             this.text = text;
             this.style = style;
             this.target = target;
+            this.image = image;
         }
     }
 

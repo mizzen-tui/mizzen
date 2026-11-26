@@ -191,7 +191,7 @@ public final class MarkdownParser {
                 i = end;
             } else if (c == '[' && (end = linkEnd(text, i)) > 0) {
                 flush(plain, style, runs);
-                runs.add(new Run(plainText(linkText(text, i)), RunStyle.LINK, linkTarget(text, i)));
+                runs.add(new Run(plainText(linkText(text, i)), RunStyle.LINK, linkTarget(text, i), onlyImage(linkText(text, i))));
                 i = end;
             } else if ((c == '*' || c == '_') && (end = emphasisEnd(text, i)) > 0) {
                 flush(plain, style, runs);
@@ -269,6 +269,22 @@ public final class MarkdownParser {
         String target = text.substring(close + 2, text.indexOf(')', close + 2)).trim();
         int title = target.indexOf(' ');                                       // [a](b "a title")
         return title < 0 ? target : target.substring(0, title);
+    }
+
+    /**
+     * Returns the name of the image that is a link's whole text, or null when the text is anything else (words, or
+     * an image with words beside it): "![Quick start](docs/img/quickstart.png)" gives "docs/img/quickstart.png".
+     */
+    private static String onlyImage(String text) {
+        String image = null;
+        for (Run run : runs(text)) {
+            if (run.style == RunStyle.IMAGE && image == null) {
+                image = run.target;
+            } else if (!run.text.trim().isEmpty()) {
+                return null;
+            }
+        }
+        return image;
     }
 
     // a link's text without its marks: a link around an image reads as the image's words

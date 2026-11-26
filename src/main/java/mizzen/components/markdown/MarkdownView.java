@@ -22,6 +22,9 @@ import mizzen.components.markdown.MarkdownDocument.Block;
 import mizzen.components.markdown.MarkdownDocument.BlockKind;
 import mizzen.components.markdown.MarkdownDocument.Heading;
 import mizzen.components.markdown.MarkdownDocument.Run;
+import mizzen.components.plot.RenderType;
+import mizzen.components.plot.image.ImageViewerFactory;
+import mizzen.components.plot.image.ImageViewerFactory.ImageRenderRequest;
 import mizzen.components.scroll.ScrollableComponent;
 import mizzen.components.table.TableColumnImpl;
 import mizzen.components.table.TableComponent.CellSelected;
@@ -60,7 +63,11 @@ import mizzen.util.formatters.JavaSyntaxHilighterTextFormatter;
  *     ScrollableComponent readme = MarkdownView.inScrollPane(Colors.IGre, markdownText);
  *     panel.add(readme);
  * </pre>
- * Pictures show as their words, in brackets.
+ * Pictures show as their words, in brackets, unless the app turns pictures on: then an image on a line of its own
+ * is drawn, as wide as the text, read from the view's DocumentSource (see pictures(..)).
+ * <pre>
+ *     view.pictures(MarkdownView.inBlocks());
+ * </pre>
  * <p/>
  * Links are underlined. A click on one raises a LinkClickedEvent, and the newest onLink handler that wants the
  * target gets it. When no handler wants it, a link to markdown is followed here, as a web browser follows one:
@@ -121,6 +128,7 @@ public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFo
     private final ChainedEventHandler linkHandlers = ChainedEventHandler.useChainOfResponsibilityStrategy("MarkdownView-links");
     private final List<TableShown> tables = new ArrayList<TableShown>();
     private final Map<String, BiFunction<Block, Integer, Component<?>>> embeds = new HashMap<String, BiFunction<Block, Integer, Component<?>>>();
+    private MarkdownPictures pictures = null;                                  // pictures(..); null: images are their words
     private DocumentSource source = null;                                      // where documents are read from; null: plain text, nothing to open
     private String path = "";                                                  // the document showing, as source names it
     private final History<MarkdownPlace> history = new History<MarkdownPlace>(this::here, this::showPlace);   // the places gone to
@@ -222,6 +230,9 @@ public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFo
      */
     public MarkdownView readFrom(DocumentSource newSource) {
         source = Objects.requireNonNull(newSource);
+        if (pictures != null) {                                                // those read were the old source's
+            pictures = pictures.again();
+        }
         document = null;
         relayOut();
         return this;
@@ -431,6 +442,63 @@ public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFo
             showPlace(place);
         }
         return id.isEmpty() || document().blockOf(id) >= 0;
+    }
+
+    /**
+     * Returns a way to draw pictures for pictures(..): in blocks, two dots across and two down in each cell, in their
+     * own colours. A new one each time, so an app can change it (a colour map) without changing anyone else's.
+     * <pre>
+     *     view.pictures(MarkdownView.inBlocks());
+     * </pre>
+     */
+    public static ImageRenderRequest inBlocks() {
+        ImageRenderRequest request = new ImageRenderRequest();
+        request.setImageRenderType(RenderType.BLOCK);
+        request.setColorMap(ImageViewerFactory.rgbColorMapDIRECT);
+        request.setToPlotOrNot(ImageViewerFactory.PLOT_ALWAYS);
+        return request;
+    }
+
+    /**
+     * Turns pictures on, drawn as how says and at most PICTURE_ROWS high, or off with null; see
+     * pictures(how, maxRows).
+     */
+    public MarkdownView pictures(ImageRenderRequest how) {
+        return pictures(how, PICTURE_ROWS);
+    }
+
+    /** how high a picture is at most, in rows, unless pictures(how, maxRows) says otherwise */
+    public static final int PICTURE_ROWS = 20;
+
+    /**
+     * Turns pictures on, or off with null. On, an image on a line of its own is drawn where its words were, as wide
+     * as the text and as high as its proportions make it, but no higher than maxRows (narrower then):
+     * <pre>
+     *     ![Architecture](docs/images/architecture.png)
+     *     [![Quick start](docs/img/quickstart.png)](QuickStart.java)
+     * </pre>
+     * An image in the middle of a sentence stays its words. The picture is read from the view's DocumentSource,
+     * relative to the document showing (as a link to another document is), once: a resize draws it again from what
+     * was read. A click on it does what a click on its words does: a link around it opens the link's target; with no
+     * link, its own name goes to the onLink handlers (an app can show it full size).
+     * <p/>
+     * Anything that isn't a picture ImageIO can read stays its words: no such file, an SVG, an image at an http
+     * address. An animated GIF shows its first frame. Off, images are their words, as with no pictures at all, and
+     * no picture is read. Either way the document is laid out again, the reader's place kept.
+     * <p/>
+     * how is the way pictures are drawn (blocks, braille, ASCII, the colour map; see ImageRenderRequest), copied:
+     * changing it afterwards changes nothing here.
+     * <pre>
+     *     view.pictures(MarkdownView.inBlocks(), 30);
+     *     view.pictures(null);                          // off again
+     * </pre>
+     */
+    public MarkdownView pictures(ImageRenderRequest how, int maxRows) {
+        pictures = how == null ? null : new MarkdownPictures(how, Math.max(1, maxRows));
+        if (laidOutTo > 0) {
+            relayOut();
+        }
+        return this;
     }
 
     /**
@@ -730,7 +798,9 @@ public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFo
                 layOutHeading(block, width);
                 break;
             case PARAGRAPH:
-                lines.addAll(wrapped(block.runs, width, 0, 0, null, getTheme()));
+                if (!layOutPicture(block, width)) {
+                    lines.addAll(wrapped(block.runs, width, 0, 0, null, getTheme()));
+                }
                 break;
             case LIST_ITEM:
                 layOutListItem(block, width);
@@ -819,13 +889,7 @@ public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFo
     // an app's component for the block (embed), drawn off to one side; its segments become this view's lines
     private void layOutEmbedded(Block block, int width) {
         Component<?> component = embeds.get(block.language.toLowerCase()).apply(block, width);
-        if (component instanceof Theme.HasOwnTheme && ((Theme.HasOwnTheme) component).getOwnTheme() == null) {
-            if (component instanceof BoundedComponent) {                   // drawn off the tree: it takes the view's theme
-                ((BoundedComponent<?>) component).setTheme(getTheme());
-            } else if (component instanceof AbstractComponent) {
-                ((AbstractComponent<?>) component).setTheme(getTheme());
-            }
-        }
+        inViewsTheme(component);
         int wide = Math.min(width, component.getWidth() > 0 ? component.getWidth() : width);
         int high = Math.max(1, component.getHeight());
         if ((component.getWidth() != wide || component.getHeight() != high) && component instanceof CanResize) {
@@ -841,6 +905,63 @@ public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFo
                 lines.get(top + row).add(new Piece(segment.getCol() - component.getCol(), segment.getText(), segment.getColors(), null));
             }
         }
+    }
+
+    /**
+     * Gives a component drawn off the tree (embedded, a picture) the view's theme, unless it has one of its own: off
+     * the tree, it has no parent to take one from.
+     */
+    private void inViewsTheme(Component<?> component) {
+        if (component instanceof Theme.HasOwnTheme && ((Theme.HasOwnTheme) component).getOwnTheme() == null) {
+            if (component instanceof BoundedComponent) {
+                ((BoundedComponent<?>) component).setTheme(getTheme());
+            } else if (component instanceof AbstractComponent) {
+                ((AbstractComponent<?>) component).setTheme(getTheme());
+            }
+        }
+    }
+
+    /**
+     * Lays block out as a picture when pictures are on and it is an image on its own line, alone or as a link's whole
+     * text, and the picture can be read; returns false otherwise, and the block is laid out as its words. The picture
+     * is drawn off to one side and its segments become this view's lines, each carrying the link its words had, so a
+     * click on it does what a click on them did.
+     */
+    private boolean layOutPicture(Block block, int width) {
+        if (pictures == null || source == null) {
+            return false;
+        }
+        Run only = null;
+        for (Run run : block.runs) {
+            if (!run.text.trim().isEmpty() || run.style != MarkdownDocument.RunStyle.PLAIN) {
+                if (only != null) {
+                    return false;                                              // more than the image
+                }
+                only = run;
+            }
+        }
+        String name = only == null ? null
+                    : only.style == MarkdownDocument.RunStyle.IMAGE ? only.target
+                    : only.style == MarkdownDocument.RunStyle.LINK ? only.image : null;
+        if (name == null || name.isEmpty() || name.contains("://") || name.startsWith("data:")) {
+            return false;                                                      // words, an http address
+        }
+        Component<?> picture = pictures.drawn(relativeToShowing(name), source, width);
+        if (picture == null) {
+            return false;
+        }
+        inViewsTheme(picture);
+        int top = lines.size();
+        for (int row = 0; row < picture.getHeight(); row++) {
+            lines.add(new ArrayList<Piece>());
+        }
+        for (ScreenLineSegment segment : picture.getSegmentsBuffer().getSegments()) {
+            int row = segment.getRow() - picture.getRow();
+            if (row >= 0 && row < picture.getHeight()) {
+                lines.get(top + row).add(new Piece(segment.getCol() - picture.getCol(), segment.getText(), segment.getColors(), only.target));
+            }
+        }
+        return true;
     }
 
     // ---- tables: a real TableComponent draws each, off to one side; its segments become this view's lines
