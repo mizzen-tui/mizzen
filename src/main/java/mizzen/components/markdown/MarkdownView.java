@@ -9,15 +9,18 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import mizzen.components.AbstractComponent;
 import mizzen.components.BoundedComponent;
 import mizzen.components.Component;
+import mizzen.components.ParentContainer;
 import mizzen.components.input.LeafFocusBehaviour;
 import mizzen.components.markdown.MarkdownDocument.Block;
 import mizzen.components.markdown.MarkdownDocument.BlockKind;
@@ -26,6 +29,7 @@ import mizzen.components.markdown.MarkdownDocument.Run;
 import mizzen.components.plot.RenderType;
 import mizzen.components.plot.image.ImageViewerFactory;
 import mizzen.components.plot.image.ImageViewerFactory.ImageRenderRequest;
+import mizzen.components.scroll.ScrollView;
 import mizzen.components.scroll.ScrollableComponent;
 import mizzen.components.table.TableColumnImpl;
 import mizzen.components.table.TableComponent.CellSelected;
@@ -300,10 +304,10 @@ public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFo
     }
 
     /**
-     * Puts view in a scroll pane, and makes the pane work for it: the text is wrapped to the pane's width, again on
-     * each resize; links scroll the pane to the place they go to; a new document starts at the top; the pane's top
-     * border shows the document's name at the left (showName) and ◀ ▶ at the right once there is somewhere to go back
-     * or forward to (keepHistory). color: null for the theme's.
+     * Puts view in a scroll pane, and makes the pane work for it (scrolledBy): the text is wrapped to the pane's
+     * width, again on each resize; links scroll the pane to the place they go to; a new document starts at the top;
+     * the pane's top border shows the document's name at the left (showName) and ◀ ▶ at the right once there is
+     * somewhere to go back or forward to (keepHistory). color: null for the theme's.
      * <pre>
      *     ScrollableComponent docs = MarkdownView.inScrollPane(null, MarkdownView.reading("README.md"));
      *     screen.add(docs);
@@ -311,7 +315,31 @@ public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFo
      */
     public static ScrollableComponent inScrollPane(Color color, MarkdownView view) {
         ScrollableComponent pane = new ScrollableComponent(color, view);
-        pane.appendOnResizeRule((size) -> view.fitTo(pane.getViewPortAsRectangle().getWidth()));
+        view.scrolledBy(pane);
+        return pane;
+    }
+
+    /**
+     * Makes pane work for this view, as inScrollPane does for the pane it makes: for an app that has a pane of its
+     * own (one it keeps while what it shows changes, one with a search). The text is wrapped to the pane's width,
+     * again on each resize; links scroll the pane to the place they go to (#install, other.md#part); a new document
+     * starts at the top; Back and Forward come back to the reader's place; the pane's top border shows the
+     * document's name (showName) and ◀ ▶ once there is somewhere to go (keepHistory).
+     * <p/>
+     * The pane may show something else meanwhile (setComponentBeingViewed): while it does, this view leaves it
+     * alone, and works again once the pane shows it. Call it once for each view.
+     * <pre>
+     *     pane.setComponentBeingViewed(view);
+     *     view.scrolledBy(pane);
+     * </pre>
+     */
+    public MarkdownView scrolledBy(ScrollableComponent pane) {
+        BooleanSupplier mine = () -> pane.getComponentBeingViewed() == this;
+        pane.appendOnResizeRule((size) -> {
+            if (mine.getAsBoolean()) {
+                fitTo(pane.getViewPortAsRectangle().getWidth());
+            }
+        });
         // the part in view, read each time it is used: focus arriving with a click on a link asks the pane to show it,
         // and that request is handled after the link has scrolled the pane - a copy made on the click would scroll
         // it back to where it was
@@ -321,22 +349,84 @@ public class MarkdownView extends BoundedComponent<MarkdownView> implements ToFo
                 return new Rectangle.Simple(pane.getOffsetIntoSource(), new Dimension.Simple(pane.getViewPortAsRectangle()));
             }
         };
-        view.showing = () -> inView;
-        view.scrollTo = (row) -> {                                  // as near the top as the document's end allows
-            int last = Math.max(0, view.getHeight() - pane.getViewPortAsRectangle().getHeight());
-            pane.setViewOffset(Math.max(0, Math.min(row, last)), 0);
-        };
-        view.onNewDocument = () -> pane.setViewOffset(0, 0);
-        HistoryButtons arrows = new HistoryButtons(view.history);
-        view.paneChanged = () -> {
-            if (view.source != null && view.showsName) {
-                pane.setTitle(" " + view.path + " ");
+        showing = () -> mine.getAsBoolean() ? inView : this;
+        scrollTo = (row) -> {                                       // as near the top as the document's end allows
+            if (mine.getAsBoolean()) {
+                int last = Math.max(0, getHeight() - pane.getViewPortAsRectangle().getHeight());
+                pane.setViewOffset(Math.max(0, Math.min(row, last)), 0);
             }
-            pane.setTitleRight(view.keepsHistory && arrows.isNeeded() ? arrows : null);
         };
-        view.history.onChange(() -> view.paneChanged.run());
-        view.paneChanged.run();
-        return pane;
+        onNewDocument = () -> {
+            if (mine.getAsBoolean()) {
+                pane.setViewOffset(0, 0);
+            }
+        };
+        HistoryButtons arrows = new HistoryButtons(history);
+        paneChanged = () -> {
+            if (!mine.getAsBoolean()) {
+                return;
+            }
+            if (source != null && showsName) {
+                pane.setTitle(" " + path + " ");
+            }
+            pane.setTitleRight(keepsHistory && arrows.isNeeded() ? arrows : null);
+        };
+        history.onChange(() -> paneChanged.run());
+        paneChanged.run();
+        return this;
+    }
+
+    /**
+     * Makes a light scroll pane work for this view: links scroll it to the place they go to (#install,
+     * other.md#part), a new document starts at the top, and Back and Forward come back to the reader's place. The
+     * view may be anywhere in the pane's content (in a panel with other parts): it scrolls to its own rows.
+     * <p/>
+     * A ScrollView has no border, so there is no name and no ◀ ▶: Back and Forward are the app's (history()) or a
+     * [back](mizzen:back) link. Nor does it say when it is resized: the app wraps the text to the width it gives
+     * (fitTo), a column less while the bar takes the last one.
+     * <pre>
+     *     ScrollView light = new ScrollView(holder);        // holder: a panel with the view in it
+     *     view.scrolledBy(light);
+     * </pre>
+     */
+    public MarkdownView scrolledBy(ScrollView pane) {
+        IntSupplier above = () -> rowsAbove(pane.getContent());         // -1: not in the pane's content (now)
+        showing = () -> {
+            int rows = above.getAsInt();
+            return rows < 0 ? this
+                 : new Rectangle.Simple(new Position.Simple(Math.max(0, pane.getTopRow() - rows), 0),
+                                        new Dimension.Simple(pane.getHeight(), getWidth()));
+        };
+        scrollTo = (row) -> {                                           // the pane keeps it in range
+            int rows = above.getAsInt();
+            if (rows >= 0) {
+                pane.scrollTo(rows + row);
+            }
+        };
+        onNewDocument = () -> scrollTo.accept(0);
+        paneChanged = () -> { };
+        return this;
+    }
+
+    /**
+     * Returns how many rows of content lie above this view's first row, this view being in content (directly, or in
+     * a panel there); -1 when it isn't in content.
+     */
+    private int rowsAbove(Component<?> content) {
+        int rows = 0;
+        Component<?> child = this;
+        while (true) {
+            ParentContainer parent = child.getParentContainer();
+            if (!(parent instanceof Component<?>)) {
+                return -1;                                      // the top, and content not met on the way
+            }
+            Position at = parent.getPositionRelativeToParent(child);   // a child's place is its parent's to say
+            rows += at == null ? 0 : at.getRow();
+            if (parent == content) {
+                return rows;
+            }
+            child = (Component<?>) parent;
+        }
     }
 
     /**
