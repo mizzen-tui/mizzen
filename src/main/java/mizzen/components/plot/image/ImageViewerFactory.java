@@ -883,11 +883,26 @@ public class ImageViewerFactory {
     public static RGBPlotPredicate PLOT_DARKER_THAN_250  = plotDarkerThan(250);
     public static RGBPlotPredicate PLOT_DARKER_THAN_255  = plotDarkerThan(255);
     
-    static RGBPlotPredicate plotLighterThan(int grey) {
+    /**
+     * Returns a rule that plots only the pixels whose grey level ((r + g + b) / 3, from 0 to 255) is grey or more:
+     * the light lines of a picture on a dark background, the background left empty. Any level, where the
+     * PLOT_LIGHTER_THAN_ constants give a few.
+     * <pre>
+     *     request.setToPlotOrNot(ImageViewerFactory.plotLighterThan(100));   // a screenshot of a dark terminal
+     * </pre>
+     */
+    public static RGBPlotPredicate plotLighterThan(int grey) {
         return new GreyLevel(true, grey);
     }
 
-    static RGBPlotPredicate plotDarkerThan(int grey) {
+    /**
+     * Returns a rule that plots only the pixels whose grey level ((r + g + b) / 3, from 0 to 255) is below grey: the
+     * dark lines of a picture on a light background (a diagram on white), the background left empty.
+     * <pre>
+     *     request.setToPlotOrNot(ImageViewerFactory.plotDarkerThan(200));
+     * </pre>
+     */
+    public static RGBPlotPredicate plotDarkerThan(int grey) {
         return new GreyLevel(false, grey);
     }
 
