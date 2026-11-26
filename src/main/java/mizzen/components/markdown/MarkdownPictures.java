@@ -4,7 +4,9 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 import javax.imageio.ImageIO;
 
@@ -26,11 +28,34 @@ import mizzen.geom.Dimension;
  */
 final class MarkdownPictures {
 
-    private final ImageRenderRequest how;               // the app's: copied for each picture, never changed
-    private final int maxRows;
-    private static final BufferedImage COMING = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);  // a marker: asked for, not here yet
+    /**
+     * How the app wants pictures drawn (blocks or braille, the colours, the plot rule). It is a copy of the request the
+     * app gave pictures(..), so the app changing its own request later changes nothing here. Each picture is drawn
+     * with a copy of this one, which is never changed.
+     */
+    private final ImageRenderRequest how;
 
-    private final Map<String, BufferedImage> kept = new HashMap<String, BufferedImage>();   // read, by name; null: not a picture; COMING: on its way
+    /** The most rows a picture may take. A picture that would be taller is drawn narrower, keeping its proportions. */
+    private final int maxRows;
+
+    /**
+     * The pictures already fetched from the source and decoded, by the name the document gives them, so each is
+     * fetched only once: a resize draws it again from here. A name whose value is null was fetched, but its bytes
+     * were not a picture ImageIO can read (an SVG, a text file, nothing by that name). It is cached as null so that it
+     * is not fetched again, and MarkdownView shows the image's alt text (the words in ![words](name)) instead.
+     */
+    private final Map<String, BufferedImage> pictureCache = new HashMap<String, BufferedImage>();
+
+    /**
+     * The names asked of the source whose bytes have not come yet: a source that answers later (a pipe, the network)
+     * has them out. A name in here is not asked for again while it is out.
+     * <p/>
+     * It is a set of names on purpose, not a marker image put in pictureCache: this class must not make an AWT object
+     * (such as a BufferedImage) in a static initializer. MarkdownView names this class, so a native binary
+     * (GraalVM) keeps its static initializer, and an AWT object made there brings AWT's libraries into the binary of
+     * every app with a MarkdownView, even one that never shows pictures.
+     */
+    private final Set<String> namesBeingFetched = new HashSet<String>();
 
     /** Pictures drawn as how says, at most maxRows high. */
     MarkdownPictures(ImageRenderRequest how, int maxRows) {
@@ -38,7 +63,10 @@ final class MarkdownPictures {
         this.maxRows = maxRows;
     }
 
-    /** Returns pictures drawn the same way that have read nothing yet: for a view given a new source. */
+    /**
+     * Returns a new MarkdownPictures that draws pictures the same way as this one, with an empty cache. A view calls
+     * it when it is given a new source: the pictures cached so far came from the old source.
+     */
     MarkdownPictures again() {
         return new MarkdownPictures(how, maxRows);
     }
@@ -54,19 +82,22 @@ final class MarkdownPictures {
      * </pre>
      */
     Component<?> drawn(String name, DocumentSource source, int width, Runnable arrived) {
-        if (!kept.containsKey(name)) {
-            kept.put(name, COMING);
-            boolean[] returned = {false};
+        if (!pictureCache.containsKey(name) && !namesBeingFetched.contains(name)) {
+            namesBeingFetched.add(name);
+            boolean[] returned = {false};               // set once fetch returns: an answer after that came later
             source.fetch(name, (bytes) -> {
-                kept.put(name, read(bytes));
+                namesBeingFetched.remove(name);
+                pictureCache.put(name, read(bytes));
                 if (returned[0]) {                      // it came later: the view lays out again
                     arrived.run();
                 }
             });
             returned[0] = true;
         }
-        BufferedImage image = kept.get(name);
-        if (image == null || image == COMING || width < 1) {
+        BufferedImage image = pictureCache.get(name);
+        if (image == null || width < 1) {
+            // Nothing to draw: the picture hasn't come from the source yet, its bytes weren't a picture, or there is no
+            // width. MarkdownView then shows the image's alt text (the words in ![words](name)) where it would be.
             return null;
         }
         // a cell is about twice as tall as it is wide: a picture w wide and h high is width * h / w / 2 rows high
@@ -81,12 +112,17 @@ final class MarkdownPictures {
         request.setDesiredImgSizeInCharacters(new Dimension.Simple(Math.max(1, rows), Math.max(1, Math.min(width, cols))));
         try {
             return ImageViewerFactory.fromImage(request);
-        } catch (Exception cannotDraw) {                // grabbing its pixels failed: its words, then
+        } catch (Exception cannotDraw) {
+            // Drawing failed (reading the picture's pixels can throw for an unusual image format): nothing to draw, so
+            // MarkdownView shows the image's alt text instead, as for a file that isn't a picture.
             return null;
         }
     }
 
-    /** Returns the picture in bytes, or null if there are none or they are not a picture ImageIO can read. */
+    /**
+     * Decodes the bytes a source gave for a picture's name into an image, with ImageIO. Returns null when bytes is
+     * null (the source had nothing by that name) or isn't in a format ImageIO can read (an SVG, a text file).
+     */
     private static BufferedImage read(byte[] bytes) {
         if (bytes == null) {
             return null;
