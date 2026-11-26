@@ -39,6 +39,26 @@ public class LineChartReportSettingsTest extends TestCase {
         assertTrue("nothing but labels: " + labels, labels.chars().noneMatch((c) -> c >= 0x2800 && c <= 0x28FF));
     }
 
+    /**
+     * A filled series stops at the axis, so the labels' own row holds only the labels. The fill used to put a row of
+     * dots into it at some values (50 here), between and around the numbers: the sidecar's load chart showed it.
+     */
+    public void testAFilledSeriesStaysOutOfTheLabelsRow() {
+        for (double memory : new double[] {41, 50, 63, 77}) {
+            LineChart chart = new LineChart(Colors.Cya).series("cpu", Colors.BCya).series("memory", Colors.BYel)
+                    .fillUnder("memory", true).legend(false).yRange(0.0, 100.0).xRange(1.0, 20.0)
+                    .xLabelsBelow(true).axisOverhang(false);
+            for (int t = 1; t <= 14; t++) {
+                chart.add("cpu", t, 10 + (t * 7) % 30).add("memory", t, memory);
+            }
+            String[] lines = new TextSnapshot(16, 70).render(chart.redraw()).split("\n");
+            String labels = lines[lines.length - 1];
+            assertTrue("memory " + memory + ": " + labels, labels.contains("14"));
+            assertTrue("memory " + memory + ", nothing but labels: " + labels,
+                       labels.chars().noneMatch((c) -> c >= 0x2800 && c <= 0x28FF));
+        }
+    }
+
     /** data from x 0: the axes cross on the first point, and in their own row its label fits */
     public void testLabelsBelowLabelTheFirstPoint() {
         String[] below = page(chart().xLabelsBelow(true).axisOverhang(false).xLabel((x) -> "d" + (int) x));

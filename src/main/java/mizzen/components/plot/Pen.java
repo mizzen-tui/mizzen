@@ -150,10 +150,21 @@ public class Pen {
         return this;
     }
 
-    /** fills between y = f(x) and the x axis (y 0), for x from fromX to toX */
+    /**
+     * Fills the area between the curve y = f(x) and y 0, for x from fromX to toX: in each column of dots, every dot
+     * from the curve's dot down (or up) to the dot of y 0, both included. The dot of y 0 is the one the x axis is
+     * drawn in, so the fill stops on the axis and never past it.
+     * <p/>
+     * Each column is plotted dot by dot, from one row to the other, and not as a line: the line plotter's last step
+     * can land a fraction of a dot past a line's end, and when y 0 is the bottom of the data (a LineChart with its x
+     * labels in a row below, xLabelsBelow) that fraction put a row of fill dots into the labels' row.
+     * <pre>
+     *     pen.color(Colors.Blu).fillUnder(Math::sin, 0, Math.PI);      // the hump of the sine, filled down to y 0
+     * </pre>
+     */
     public Pen fillUnder(DoubleUnaryOperator f, double fromX, double toX) {
         Rectangle r = area.dots();
-        double zero = keepNear(area.dotRow(0), r);
+        int zeroRow = (int) Math.round(keepNear(area.dotRow(0), r));     // rounded as the dot plotter rounds
         int fromCol = (int) Math.ceil(area.dotCol(Math.min(fromX, toX)));
         int toCol = (int) Math.floor(area.dotCol(Math.max(fromX, toX)));
         for (int col = Math.max(fromCol, r.getCol()); col <= Math.min(toCol, r.getCol() + r.getWidth() - 1); col++) {
@@ -161,7 +172,10 @@ public class Pen {
             if (Double.isNaN(y) || Double.isInfinite(y)) {
                 continue;
             }
-            lineInDots(col, keepNear(area.dotRow(y), r), col, zero);
+            int curveRow = (int) Math.round(keepNear(area.dotRow(y), r));
+            for (int row = Math.min(curveRow, zeroRow); row <= Math.max(curveRow, zeroRow); row++) {
+                dots.plot(col, row);                                  // a dot off the grid is not drawn
+            }
         }
         return this;
     }
