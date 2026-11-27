@@ -21,6 +21,7 @@ import mizzen.controlcodes.color.Color;
 import mizzen.core.Canvas;
 import mizzen.core.FullScreenMode;
 import mizzen.core.TerminalScreen;
+import mizzen.core.ScreenCanvasBackend;
 import mizzen.events.ConditionalEventHandler;
 import mizzen.events.EventBus;
 import mizzen.events.EventBusImpl;
@@ -71,6 +72,11 @@ final class TerminalApp implements TUIAppInterface {
     
     Consumer<TUIApp> onReadyStartAction = null;
     BiConsumer<TUIApp, Dimension> onResizeAction = null;
+
+    /** How long the terminal's size must stay the same before a resize is handled: one redraw for a window dragged. */
+    static final int RESIZE_SETTLE_MILLIS = 200;
+    private int resizesSeen = 0;                       // resize events so far: only the latest is handled, once settled
+    private Dimension terminalSizeDrawnFor = null;     // the terminal's size the screen was last drawn for; null: not yet
     
     String confirmApplicationExitMessage = null;  
 
@@ -513,6 +519,36 @@ final class TerminalApp implements TUIAppInterface {
         }
     }
 
+    /**
+     * Draws the whole screen again for the terminal's new size, once it has stopped changing: the app's resize action
+     * first (it may give the canvas a new size, up to the terminal's), then the screen mode's preparation (an inline
+     * screen whose width changed starts again at the terminal's top), then everything drawn again and sent whole.
+     * <p/>
+     * After a resize the terminal can't be trusted to show what was last sent (it may have re-wrapped or cut lines),
+     * and the canvas may have been emptied by a new size. So the whole frame is sent (the backend's full update, not
+     * only what changed) and the main panel is marked dirty, so the usual repaint draws everything, whether or not
+     * anything on it changed.
+     */
+    private void resizedTo(Dimension size) {
+        if (onResizeAction != null) {
+            onResizeAction.accept(owner, size);
+        }
+        if ( ! size.contains( getCanvas() )) {
+            // a canvas bigger than the terminal (the app's resize action didn't make it fit) would mess up the output
+            master_canvas.setSize( size.getHeight(), size.getWidth() );
+        }
+        boolean widthChanged = terminalSizeDrawnFor == null || terminalSizeDrawnFor.getWidth() != size.getWidth();
+        terminalSizeDrawnFor = new Dimension.Simple(size);
+        screen.getScreenMode().afterResize(widthChanged);
+        if (getCanvas().getCanvasBackend() instanceof ScreenCanvasBackend) {
+            ((ScreenCanvasBackend) getCanvas().getCanvasBackend()).fullUpdateOnNextRefresh();
+        }
+        if (mainApplicationPanel instanceof Component) {
+            ((Component<?>) mainApplicationPanel).markAsDirty();
+        }
+        eventBus.raiseEvent(new RequestUpdateCanvasEvent(owner));
+    }
+
     /** mouse handling is on by default - this is only needed after disableMouseHandling() */
     public TerminalApp enableMouseHandling() {
         this.useMouse = true;
@@ -719,6 +755,7 @@ final class TerminalApp implements TUIAppInterface {
         // before raw mode (startRawMode() below): inline, the first paint makes room below the prompt;
         // full screen, the terminal switches to its alternate screen
         screen.getScreenMode().takeOverTerminal(getCanvas());
+        terminalSizeDrawnFor = TestsCommon.terminalSize();      // a resize later compares its width with this
 
         // Every write this start-up makes on the main thread comes here, before the event bus thread can draw: from
         // setWritingThread below, only that thread writes to the terminal. Keep it so. The mouse-mode codes used to be
@@ -878,20 +915,13 @@ final class TerminalApp implements TUIAppInterface {
         eventBus.appendEventHandler(new OnResizeEventHandler() {
             @Override
             public void handleResize(Dimension size) {
-
-                if (onResizeAction != null) {
-                    onResizeAction.accept(owner, size);
-                }
-
-                if ( ! size.contains( getCanvas() )) {
-                    // canvas too big (custom onResizeAction didn't adjust it properly) 
-                    // - let's fix - otherwise the screen output will be messed up!
-                    master_canvas.setSize( size.getHeight(), size.getWidth() );
-                }
-
-                // asynchronously tell the rest of the system, its time to do a screen refresh
-
-                eventBus.raiseEvent(new RequestUpdateCanvasEvent(owner));
+                // a window being dragged sends a resize for every step: handled once the size has stopped changing
+                int seen = ++resizesSeen;
+                eventBus.asynchAfter(RESIZE_SETTLE_MILLIS, (te) -> {
+                    if (seen == resizesSeen) {
+                        resizedTo(size);
+                    }
+                });
             }
         });
 

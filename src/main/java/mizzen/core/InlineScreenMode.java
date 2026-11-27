@@ -42,6 +42,29 @@ public class InlineScreenMode implements ScreenMode {
         screen.getEmitter().clearLastTrackedLines(false);
     }
 
+    /**
+     * When the terminal's width changed, clears the visible screen and starts the canvas again at its top row, so the
+     * redraw that follows lands on a clean screen at a known place.
+     * <p/>
+     * The canvas's top is found by counting the lines written since it (home goes up that many). A terminal that
+     * re-wraps its lines when its width changes (VS Code's, GNOME Terminal, Windows Terminal) splits a canvas row in
+     * two when narrowed, or joins two when widened, so the count then lands somewhere else, over pieces of the old
+     * frame that can't be found to erase. The terminal's top row is a place known for certain, not counted.
+     * <p/>
+     * Only the visible screen is cleared, not the scrollback: what was above the screen is still there to scroll back
+     * to, though the shell lines that were visible above the canvas go from view. A change of height alone re-wraps
+     * nothing, so the canvas stays where it is.
+     */
+    @Override
+    public void afterResize(boolean widthChanged) {
+        if (!widthChanged || canvas == null) {
+            return;
+        }
+        screen.getEmitter().outputRenderer(new BaseTextControlCode(ControlCode.escape_CHR + "[H"));   // cursor to the top-left
+        screen.getEmitter().outputRenderer(ControlCode.ERASE_SCREEN);                               // the visible screen
+        screen.getEmitter().startTrackingHere();
+    }
+
     @Override
     public void clear() {
         screen.getEmitter().clearLastTrackedLines(true);

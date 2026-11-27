@@ -34,4 +34,15 @@ public interface ScreenMode {
 
     /** at exit (raw mode already off): inline leaves the cursor below the canvas, full screen switches back */
     void handBackTerminal(Canvas canvas);
+
+    /**
+     * Gets the terminal ready for the whole screen to be drawn again after the terminal was resized, before it is.
+     * widthChanged says the terminal's width changed, so the terminal may have re-wrapped the lines on it (a canvas
+     * row split in two when narrowed, two joined when widened): what is on it no longer matches what was written.
+     * <p/>
+     * Full screen needs nothing: it draws the whole terminal from its top-left anyway. Inline overrides this: after a
+     * re-wrap it can't find its canvas by counting lines back, so it starts again at the terminal's top.
+     */
+    default void afterResize(boolean widthChanged) {
+    }
 }

@@ -72,6 +72,15 @@ public class LineTrackingCLIEmmitter implements CLIEmitter {
         lineCounter = 0;
     }
 
+    /**
+     * Forgets the lines written so far: the cursor is now where the canvas starts, so going home later goes back up
+     * only the lines written from here. For an inline screen that has cleared the terminal and sent the cursor to its
+     * top-left (InlineScreenMode.afterResize).
+     */
+    public void startTrackingHere() {
+        resetLineCounter();
+    }
+
     public void clearLastTrackedLines(boolean erasePreviousContent) {
         if (lineCounter < 1) {
             outputRenderer(ControlCode.LF); // move to start of line - goal is to get cursor
