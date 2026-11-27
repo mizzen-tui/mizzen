@@ -3,6 +3,7 @@ package mizzen.components;
 import mizzen.components.composite.Composite;
 import mizzen.components.composite.VerticalPanel;
 import mizzen.components.input.Button;
+import mizzen.components.scroll.ScrollView;
 import mizzen.controlcodes.color.Color;
 import mizzen.geom.CanResize;
 import mizzen.geom.Dimension;
@@ -246,11 +247,21 @@ public class CollapsiblePanel extends AbstractComponentWrappper<VerticalPanel>  
         super.resize(new Dimension.Simple(height, d.getWidth()));
     }
 
-    // can the content go back to its own size (resize(null))? A panel, or a component that wraps one (a ScrollView)
+    /**
+     * Says whether the content can go back to its own size (resize(null)) and follow what it holds: a panel
+     * (Composite: a VerticalPanel of lines), or a ScrollView, which shows its content whole when not given a size.
+     * Closed, such content is left at its own size, so the fold opens at its real height even if it was filled later.
+     * <p/>
+     * Other content keeps the height it has. A ScrollableComponent is a window onto its content, sized from outside,
+     * and can't take resize(null): it holds a panel, but its border needs a size. Nor can a splitter or a tab panel,
+     * which read the size they are given. So holding a panel is not enough to be given null.
+     * <pre>
+     *     new CollapsiblePanel("Output", new ScrollView(lines))                  // its own size: opens at its height
+     *     new CollapsiblePanel("Notices", new ScrollableComponent(size, lines))  // keeps the height it was given
+     * </pre>
+     */
     private boolean contentTakesItsOwnSize() {
-        return panelToHide instanceof Composite
-                || (panelToHide instanceof AbstractComponentWrappper
-                        && ((AbstractComponentWrappper<?>) panelToHide).getWrappedComponent() instanceof Composite);
+        return panelToHide instanceof Composite || panelToHide instanceof ScrollView;
     }
 
 }
