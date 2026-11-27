@@ -376,18 +376,36 @@ final class TerminalApp implements TUIAppInterface {
         return this.onResizeAction;
     }
 
+    /**
+     * Makes the event bus, and nothing else: the terminal is not read, and stays in the mode it was in (presumably cooked). An app
+     * may take the bus before start() (getEventBus), to build its components on the bus thread and measure them
+     * before it sets the canvas size, as an inline screen does:
+     * <pre>
+     *     EventBus bus = tApp.getEventBus();           // the terminal is untouched
+     *     bus.asynch((te) -&gt; buildParts(tApp));
+     *     tApp.setCanvasSize(rowsNeeded, width).start();
+     * </pre>
+     * Reading the terminal, which switches it to raw mode, starts only in start(): see startReadingTheTerminal.
+     */
     private void makeEventBus() {
         eventBus = new EventBusImpl();
+    }
+
+    /**
+     * Starts reading the terminal (keys, mouse, the terminal's replies), which also switches it to raw mode. It is called
+     * only from startOnTheTerminal, after the screen mode's takeOverTerminal has painted once and registered the
+     * shutdown hook that gives the terminal back. So raw mode never starts without that hook in place: an app that
+     * fails before start() leaves the terminal as it found it.
+     * <p/>
+     * Until 2026-11 reading started when the bus was made. An app that took the bus before start() then put the
+     * terminal in raw mode early: an inline screen's first paint, meant to scroll the terminal with real newlines,
+     * drew over the line above it, and an app that failed before start() left the terminal raw.
+     */
+    private void startReadingTheTerminal() {
         try {
-            //new InputEventsProducer(eventBus);
-            if (this.eventsProducer != null) {
-                // TODO:  GOTTA HAZARD A GUESS:  But I dont think this will work properly because effects eventbus - need to test!!!
-                this.eventsProducer.terminateReads();
-            }
-            this.eventsProducer = inputEventsProducerBuilder.apply(eventBus);
+            this.eventsProducer = inputEventsProducerBuilder.apply(eventBus);     // raw mode from here
         } catch (Exception e) {
             eventBus.stopConsuming();
-            return;
         }
     }
 
@@ -683,7 +701,7 @@ final class TerminalApp implements TUIAppInterface {
 
         this.started = true;
 
-        // before raw mode (makeEventBus() below): inline, the first paint makes room below the prompt;
+        // before raw mode (startReadingTheTerminal() below): inline, the first paint makes room below the prompt;
         // full screen, the terminal switches to its alternate screen
         screen.getScreenMode().takeOverTerminal(getCanvas());
 
@@ -702,6 +720,7 @@ final class TerminalApp implements TUIAppInterface {
         if (this.eventBus == null) {
             makeEventBus();
         }
+        startReadingTheTerminal();                      // raw mode only now, with the hand-back hook registered
         // from here the terminal is the event bus thread's: a write from another thread is reported (TerminalScreen)
         if (eventBus instanceof EventBusImpl) {
             final EventBus bus = eventBus;
