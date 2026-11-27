@@ -18,16 +18,28 @@ public class InlineResizeTest extends TestCase {
     private TerminalScreen screen;
     private Canvas canvas;
 
+    private boolean controlCodesWereEnabled;
+
+    // Every TerminalScreen shares one control-code setting (ControlCodeContext.DEFAULT), and a test that switches the
+    // codes off (CanvasForTesting) switches them off for every screen after it. This test reads the codes, so it
+    // switches them on for itself and puts the setting back after.
     @Override
     protected void setUp() throws Exception {
         out = new ByteArrayOutputStream();
         screen = new TerminalScreen();
+        controlCodesWereEnabled = screen.isControlCodesEnabled();
+        screen.setControlCodesEnabled(true);
         screen.setPrintStream(new PrintStream(out, true, "UTF-8"));
         canvas = new Canvas(screen);
         canvas.setSize(3, 40);
         canvas.t(0, 0, "first row").t(1, 0, "second row").t(2, 0, "third row");
         screen.getScreenMode().takeOverTerminal(canvas);        // the first paint, below the prompt
         canvas.refresh();
+    }
+
+    @Override
+    protected void tearDown() {
+        screen.setControlCodesEnabled(controlCodesWereEnabled);
     }
 
     /** Returns what the screen wrote since the last call. */
@@ -42,7 +54,7 @@ public class InlineResizeTest extends TestCase {
         written();
         screen.getScreenMode().afterResize(true);
         String cleared = written();
-        assertTrue("cursor to the top-left", cleared.contains("\u001b[H"));
+        assertTrue("cursor to the top-left, in: " + printable(cleared), cleared.contains("\u001b[H"));
         assertTrue("the visible screen cleared", cleared.contains("\u001b[2J"));
         assertFalse("the scrollback kept", cleared.contains("\u001b[3J"));
 
@@ -57,5 +69,10 @@ public class InlineResizeTest extends TestCase {
         written();
         screen.getScreenMode().afterResize(false);
         assertEquals("nothing written", "", written().replace("\u001b[?25l", ""));
+    }
+
+    /** Returns text with ESC written as \\e, so a failure message shows the control codes. */
+    private static String printable(String text) {
+        return text.replace("\u001b", "\\e");
     }
 }
