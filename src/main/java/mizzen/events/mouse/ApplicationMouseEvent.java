@@ -17,6 +17,14 @@ public class ApplicationMouseEvent extends AbstractMouseEvent {
     }
 
     /**
+     * The mouse event from, remade with action at eventData (relative to a component, a drag made of a press): the
+     * same source, and the same keys held (Shift, Alt, Ctrl). Package private, as the other constructor.
+     */
+    ApplicationMouseEvent(AbstractMouseEvent from, MOUSE_ACTION action, Position eventData) {
+        super(from, TYPE.APPLICATION_MOUSE, action, eventData);
+    }
+
+    /**
      * true: the modal dialog on top found this on itself and let it through - dialogs under it let it
      * through too, without judging it. A modal dialog sees the mouse first (its handler is in front on
      * the bus), stops what lands anywhere else, and marks what lands on it.
@@ -37,7 +45,7 @@ public class ApplicationMouseEvent extends AbstractMouseEvent {
     public static ApplicationMouseEvent asRelativeToComponent(ApplicationMouseEvent appMouseEventRelativeToCanvas, Component<?> component) {
         Position positionOfComponentOnCanvas = Component.UTIL.getCanvasOffsetFor(component);
         Position mousePositionOffsetIntoFrameSet =  appMouseEventRelativeToCanvas.getEventData().offsetAdd(positionOfComponentOnCanvas.negate());
-        ApplicationMouseEvent newMouseEvent = new ApplicationMouseEvent(appMouseEventRelativeToCanvas.getSource(), appMouseEventRelativeToCanvas.getMouseAction(), mousePositionOffsetIntoFrameSet);
+        ApplicationMouseEvent newMouseEvent = new ApplicationMouseEvent(appMouseEventRelativeToCanvas, appMouseEventRelativeToCanvas.getMouseAction(), mousePositionOffsetIntoFrameSet);
         newMouseEvent.setEventBus(appMouseEventRelativeToCanvas.getEventBus());
         return newMouseEvent;
     }
@@ -46,7 +54,7 @@ public class ApplicationMouseEvent extends AbstractMouseEvent {
     
     /** the same mouse event at another position - e.g. passed on to a component inside, in its terms */
     public ApplicationMouseEvent at(Position position) {
-        ApplicationMouseEvent moved = new ApplicationMouseEvent(getSource(), getMouseAction(), position);
+        ApplicationMouseEvent moved = new ApplicationMouseEvent(this, getMouseAction(), position);
         moved.setEventBus(getEventBus());
         return moved;
     }

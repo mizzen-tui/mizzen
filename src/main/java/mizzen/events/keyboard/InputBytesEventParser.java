@@ -41,12 +41,8 @@ public class InputBytesEventParser implements InputBytesEventParserInterface {
     private static final int STATE_ESCAPE_INTERMEDIATE = 2;
     private static final int STATE_ESCAPE = 3;
     private static final int STATE_NAVIGATION = 4;
-    private static final int STATE_MOUSE_START = 5;
-    private static final int STATE_MOUSE_DOWN_LEFT = 6;
-    private static final int STATE_MOUSE_DOWN_RIGHT = 7;
-    private static final int STATE_MOUSE_DOWN_LEFT_DRAG = 8;
-    private static final int STATE_MOUSE_DOWN_RIGHT_DRAG = 9;
-    private static final int STATE_MOUSE_UP = 10;
+    private static final int STATE_X10_MOUSE = 5;              // after ESC [ M: reading the report's three bytes
+    private static final int STATE_SGR_MOUSE = 6;              // after ESC [ <: reading button ; column ; row
 
     private static final int STATE_REPORT_START = 11;
     private static final int STATE_REPORT_INTERMEDIATE = 12;
@@ -54,7 +50,9 @@ public class InputBytesEventParser implements InputBytesEventParserInterface {
     
     private int parse_STATE = STATE_START;
     
-    private MOUSE_ACTION mouse_action = null;
+    private final int[] x10Bytes = new int[3];                 // an X10 mouse report's button, column and row bytes
+    private int x10Count = 0;                                  // how many of them have been read
+    private final StringBuilder sgrNumbers = new StringBuilder();   // an SGR mouse report's digits and ; so far
     private int parsed_row = 0;
     private int parsed_col = 0;
     private String accumulatedDigits;
@@ -230,64 +228,48 @@ public class InputBytesEventParser implements InputBytesEventParserInterface {
             resetTo_STATE_START();
             return;
 
-        case STATE_MOUSE_START:
-            if (ch == 32) {
-                parse_STATE = STATE_MOUSE_DOWN_LEFT;
-                mouse_action = MOUSE_ACTION.DOWN_LEFT;
+        case STATE_X10_MOUSE:
+            // ESC [ M, then three bytes: the button number, the column and the row, each 32 more than it is
+            x10Bytes[x10Count++] = ch;
+            if (x10Count < 3) {
                 return;
             }
-            if (ch == 34) {
-                parse_STATE = STATE_MOUSE_DOWN_RIGHT;
-                mouse_action = MOUSE_ACTION.DOWN_RIGHT;
-                return;
-            }
-            if (ch == 35) {
-                parse_STATE = STATE_MOUSE_UP;
-                mouse_action = MOUSE_ACTION.UP;
-                return;
-            }
-            if (ch == 64) {
-                parse_STATE = STATE_MOUSE_DOWN_LEFT_DRAG;
-                mouse_action = MOUSE_ACTION.DOWN_LEFT_DRAG;
-                return;
-            }
-            if (ch == 66) {
-                parse_STATE = STATE_MOUSE_DOWN_RIGHT_DRAG;
-                mouse_action = MOUSE_ACTION.DOWN_RIGHT_DRAG;
-                return;
-            }
-            
+            raiseMouse(eventBus, x10Bytes[0] - 32, x10Bytes[1] - 32, x10Bytes[2] - 32, false);
             resetTo_STATE_START();
             return;
-            
-        case STATE_MOUSE_DOWN_LEFT:
-        case STATE_MOUSE_DOWN_RIGHT:
-        case STATE_MOUSE_DOWN_LEFT_DRAG:
-        case STATE_MOUSE_DOWN_RIGHT_DRAG:
-        case STATE_MOUSE_UP:
-             if (parsed_col == -1) {
-                 parsed_col = ch - 33;
-                 return;
-             }
-             parsed_row = ch - 33;
 
-             eventBus.raiseEvent( new RawParsedFromConsoleMouseEvent(this, mouse_action, new Position.Simple(parsed_row, parsed_col)));
-
-             mouse_action = null;
-             parsed_row = -1;
-             parsed_col = -1;
-             accumulatedDigits = null;
-             parse_STATE = STATE_START;
-             return; 
+        case STATE_SGR_MOUSE:
+            // ESC [ <, then button ; column ; row written as digits, then M (pressed or moved) or m (released)
+            if (ch == 'M' || ch == 'm') {
+                String[] numbers = sgrNumbers.toString().split(";");
+                if (numbers.length == 3) {
+                    try {
+                        raiseMouse(eventBus, Integer.parseInt(numbers[0]), Integer.parseInt(numbers[1]),
+                                   Integer.parseInt(numbers[2]), ch == 'm');
+                    } catch (NumberFormatException notAReport) {
+                        // not a mouse report after all: dropped, as any sequence this parser doesn't know
+                    }
+                }
+                resetTo_STATE_START();
+                return;
+            }
+            if ((ch >= '0' && ch <= '9') || ch == ';') {
+                sgrNumbers.append((char) ch);
+                return;
+            }
+            resetTo_STATE_START();                                  // not a mouse report: dropped
+            return;
 
         case STATE_REPORT_START:
             
-            if (ch == 77 /* same as 'M' */) {
-                parse_STATE = STATE_MOUSE_START;
-                mouse_action = null;
-                parsed_row = -1;
-                parsed_col = -1;
-                accumulatedDigits = null;
+            if (ch == 'M') {                                     // a mouse report in the old X10 format
+                parse_STATE = STATE_X10_MOUSE;
+                x10Count = 0;
+                return;
+            }
+            if (ch == '<') {                                     // a mouse report in the SGR format
+                parse_STATE = STATE_SGR_MOUSE;
+                sgrNumbers.setLength(0);
                 return;
             }
             
@@ -357,8 +339,43 @@ public class InputBytesEventParser implements InputBytesEventParserInterface {
         }
     }
     
+    /**
+     * Raises the mouse event for one report, from its numbers as the terminal sent them; the X10 and SGR formats both
+     * come here, so a click means the same whichever format it came in.
+     * <p/>
+     * button is the report's button number: its lowest two bits are the button (0 left, 1 middle, 2 right; in X10, 3
+     * is a release, which doesn't say which button), and on top of them 4 is added for Shift, 8 for Alt, 16 for Ctrl,
+     * 32 while the mouse moves with a button held (a drag), 64 for the wheel (0 up, 1 down). col and row count from
+     * 1, as terminals send them; the event's position counts from 0. released is SGR's own release (it ends with m).
+     * <pre>
+     *     ESC [ &lt; 16 ; 10 ; 5 M      button 16: Ctrl + left, pressed  -&gt;  DOWN_LEFT at 4,9, isCtrl()
+     *     ESC [ M  34 42 37         34 - 32 = 2: right, pressed       -&gt;  DOWN_RIGHT at 4,9
+     * </pre>
+     * A middle drag, and the wheel's buttons beyond up and down, are not raised: nothing uses them.
+     */
+    private void raiseMouse(EventBus eventBus, int button, int col, int row, boolean released) {
+        int which = button & 3;
+        boolean drag = (button & 32) != 0;
+        MOUSE_ACTION action;
+        if ((button & 64) != 0) {
+            action = which == 0 ? MOUSE_ACTION.WHEEL_UP : which == 1 ? MOUSE_ACTION.WHEEL_DOWN : null;
+        } else if (released || which == 3) {
+            action = MOUSE_ACTION.UP;
+        } else if (which == 0) {
+            action = drag ? MOUSE_ACTION.DOWN_LEFT_DRAG : MOUSE_ACTION.DOWN_LEFT;
+        } else if (which == 2) {
+            action = drag ? MOUSE_ACTION.DOWN_RIGHT_DRAG : MOUSE_ACTION.DOWN_RIGHT;
+        } else {
+            action = drag ? null : MOUSE_ACTION.DOWN_MIDDLE;
+        }
+        if (action == null) {
+            return;
+        }
+        eventBus.raiseEvent(new RawParsedFromConsoleMouseEvent(this, action, new Position.Simple(row - 1, col - 1),
+                                                               (button & 4) != 0, (button & 8) != 0, (button & 16) != 0));
+    }
+
     private void resetTo_STATE_START() {
-        mouse_action = null;
         parsed_row = -1;
         parsed_col = -1;
         accumulatedDigits = null;

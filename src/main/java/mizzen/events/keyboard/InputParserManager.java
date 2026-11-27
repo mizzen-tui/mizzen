@@ -4,8 +4,21 @@ import mizzen.controlcodes.ControlCode;
 import mizzen.core.TerminalScreen;
 
 /**
- * Central point for instantiating and aligning terminal input parser and mouse mode.
- * Used by both InputEventsProducer and MouseEventOrchestrator.
+ * Makes the parser of the terminal's input, and asks the terminal for its mouse reports. Used by InputEventsProducer
+ * and MouseEventOrchestrator.
+ * <p/>
+ * There is one parser, InputBytesEventParser, and it reads mouse reports in both formats a terminal may send: the old
+ * X10 one (ESC [ M and three bytes) and SGR (ESC [ &lt; button ; column ; row M). So what is asked of the terminal and
+ * what the parser reads can't fall out of step: a terminal that ignores the request for SGR goes on sending X10, and
+ * its clicks are still read.
+ * <p/>
+ * SGR is asked for by default: in X10 a column or row is one byte, so clicks past about column 95 are lost in most
+ * terminals (VS Code and MobaXterm sent nothing there, 2026-11). The old format can still be asked for, for a terminal
+ * that misbehaves with SGR: -Ddtb.legacyMouseMode=true, or DTB_LEGACY_MOUSE_MODE=true in the environment.
+ * <p/>
+ * Until 2026-11 there were two parsers, one per format, chosen by that setting, and X10 was the default. The SGR one
+ * read the buttons wrongly (a right-click as a release, the wheel as a drag), and the X10 one dropped Ctrl- and
+ * Alt-clicks; both dropped the keys held with a click.
  */
 public class InputParserManager {
 
@@ -28,10 +41,7 @@ public class InputParserManager {
             return parseBoolean(env);
         }
 
-        // Default: choose what you want as baseline
-        // true  => legacy parser + legacy mouse
-        // false => SGR parser + SGR mouse
-        return true;   // I’d default to legacy for now; flip later once SGR is fully trusted.
+        return false;                                        // SGR, unless asked otherwise
     }
 
     private static boolean parseBoolean(String value) {
@@ -40,28 +50,19 @@ public class InputParserManager {
         return "true".equals(v) || "1".equals(v) || "yes".equals(v) || "on".equals(v);
     }
 
-    /**
-     * Expose current mode (handy for logging / debugging).
-     */
+    /** Says whether the old X10 mouse format is asked of the terminal, rather than SGR (the default). */
     public static boolean isLegacyMode() {
         return USE_LEGACY_MODE;
     }
 
-    /**
-     * Gets the active parser instance for the configured mode.
-     */
+    /** Returns a new parser of the terminal's input: keys, mouse reports in either format, the terminal's replies. */
     public static InputBytesEventParserInterface getParser() {
-        if (USE_LEGACY_MODE) {
-            // Legacy parser (old behaviour)
-            return new InputBytesEventParser();
-        } else {
-            // New SGR-aware parser (previously InputBytesEventParserNewNotWorking)
-            return new SGRInputBytesEventParser();
-        }
+        return new InputBytesEventParser();
     }
 
     /**
-     * Enables the appropriate mouse mode.
+     * Asks the terminal to report the mouse: presses and releases (1000), moves with a button held (1002), and, unless
+     * the old format was asked for, in the SGR format (1006). These three were checked in VS Code, PuTTY and MobaXterm.
      */
     public static void enableMouseTracking(TerminalScreen screen) {
         disableMouseTracking(screen);
@@ -72,7 +73,7 @@ public class InputParserManager {
             // Logging.info("InputParserManager: Legacy mouse mode enabled");
         } else {
         	
-            // === SGR mode: 1002h + 1006h, no 1000h ===
+            screen.add(ControlCode.SET_VT200_MOUSE);         // ?1000h
             screen.add(ControlCode.SET_BTN_MOTION_TRACKING); // ?1002h
             screen.add(ControlCode.SET_SGR_EXT_MODE_MOUSE);  // ?1006h
             

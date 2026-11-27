@@ -8,8 +8,7 @@ import mizzen.events.TerminalEvent;
 import junit.framework.TestCase;
 
 /**
- * The keys that come out of the bytes each terminal sends, as both parsers read them (the default one and the SGR
- * one), one read at a time: the key's name, whether it says Alt and Ctrl, and that a named key is the one defined in
+ * The keys that come out of the bytes each terminal sends, as the parser reads them, one read at a time: the key's name, whether it says Alt and Ctrl, and that a named key is the one defined in
  * Keys (so == finds it). The bytes are what xterm, VS Code and PuTTY were seen to send.
  */
 public class KeysFromTerminalsTest extends TestCase {
@@ -38,11 +37,9 @@ public class KeysFromTerminalsTest extends TestCase {
         return keys;
     }
 
-    /** Checks that both parsers give expected (names as keysFrom writes them) for bytes. */
+    /** Checks that the parser gives expected (names as keysFrom writes them) for bytes. */
     private static void assertKeys(String what, int[] bytes, String... expected) {
-        List<String> wanted = java.util.Arrays.asList(expected);
-        assertEquals(what + ", default parser", wanted, keysFrom(new InputBytesEventParser(), bytes));
-        assertEquals(what + ", SGR parser", wanted, keysFrom(new SGRInputBytesEventParser(), bytes));
+        assertEquals(what, java.util.Arrays.asList(expected), keysFrom(new InputBytesEventParser(), bytes));
     }
 
     public void testArrowsPlainAndWithCtrl() {

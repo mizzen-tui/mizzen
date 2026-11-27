@@ -21,4 +21,15 @@ public class RawParsedFromConsoleMouseEvent extends AbstractMouseEvent {
         super(source, TYPE.RAW_MOUSE, action, eventData);
     }
 
+    /**
+     * What the terminal reported: action at eventData (row and column on the terminal, from 0), with the keys held.
+     * <pre>
+     *     new RawParsedFromConsoleMouseEvent(parser, MOUSE_ACTION.DOWN_LEFT, new Position.Simple(4, 9), false, false, true)   // Ctrl-click
+     * </pre>
+     */
+    public RawParsedFromConsoleMouseEvent(Object source, MOUSE_ACTION action, Position eventData, boolean shift, boolean alt, boolean ctrl) {
+        super(source, TYPE.RAW_MOUSE, action, eventData);
+        setKeys(shift, alt, ctrl);
+    }
+
 }

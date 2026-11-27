@@ -14,8 +14,7 @@ public class InputMouseEventParserTest extends TestCase {
     private MockEventBus eventBus;
 
     public void setUp() {
-        //parser = new InputBytesEventParser(); // Switch to InputBytesEventParserNewNotWorking to test new parser
-        parser = new SGRInputBytesEventParser(); // Switch to InputBytesEventParserNewNotWorking to test new parser
+        parser = new InputBytesEventParser();     // the one parser: it reads both mouse formats
         eventBus = new MockEventBus();
     }
 

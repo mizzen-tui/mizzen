@@ -141,7 +141,7 @@ public class MouseEventOrchestrator {
 
                           if (this.canvas.asRectangle().containsPosition(applicationMousePosition)) {
                               // (4) raise an ApplicationMouseEvent event only if within canvas rectangle
-                              ApplicationMouseEvent aMe = new ApplicationMouseEvent( rme.getSource() , rme.getMouseAction(), applicationMousePosition);
+                              ApplicationMouseEvent aMe = new ApplicationMouseEvent(rme, rme.getMouseAction(), applicationMousePosition);
                               te2.getEventBus().raiseEvent( aMe );
                              // Logging.info("app mouse info:: " + String.valueOf(aMe));
                           }
@@ -471,7 +471,7 @@ public class MouseEventOrchestrator {
                 if (clickableTakingNoFocus != null) {
                     Position clickableTopLeftOnCanvas = Component.UTIL.getCanvasOffsetFor((Component<?>) clickableTakingNoFocus);
                     if (clickableTopLeftOnCanvas != null) {
-                        ApplicationMouseEvent mouseEventInClickable = new ApplicationMouseEvent(appMouseEvent.getSource(),
+                        ApplicationMouseEvent mouseEventInClickable = new ApplicationMouseEvent(appMouseEvent,
                                 appMouseEvent.getMouseAction(), clickableTopLeftOnCanvas.offsetTo(canvasPosition));   // the mouse, from the clickable's corner
                         mouseEventInClickable.setEventBus(eventBus);
                         clickableTakingNoFocus.onClick(mouseEventInClickable);
@@ -522,7 +522,7 @@ public class MouseEventOrchestrator {
                                 Position clickableOffsetOnCanvas = Component.UTIL.getCanvasOffsetFor((Component<?>)clickable);
                                 if (clickableOffsetOnCanvas != null) {
                                     Position mouseOffsetIntoClickable = clickableOffsetOnCanvas.offsetTo(canvasPosition);
-                                    ApplicationMouseEvent newMouseEvent = new ApplicationMouseEvent(appMouseEvent.getSource(), appMouseEvent.getMouseAction(), mouseOffsetIntoClickable);
+                                    ApplicationMouseEvent newMouseEvent = new ApplicationMouseEvent(appMouseEvent, appMouseEvent.getMouseAction(), mouseOffsetIntoClickable);
                                     newMouseEvent.setEventBus(te2.getEventBus());
                                     clickable.onClick(newMouseEvent);
                                     return;
@@ -557,7 +557,7 @@ public class MouseEventOrchestrator {
                         Position clickableOffsetOnCanvas = Component.UTIL.getCanvasOffsetFor((Component<?>)clickable);
                         if (clickableOffsetOnCanvas != null) {
                             Position mouseOffsetIntoClickable = clickableOffsetOnCanvas.offsetTo(canvasPosition);
-                            newMouseEvent = new ApplicationMouseEvent(appMouseEvent.getSource(), appMouseEvent.getMouseAction(), mouseOffsetIntoClickable);
+                            newMouseEvent = new ApplicationMouseEvent(appMouseEvent, appMouseEvent.getMouseAction(), mouseOffsetIntoClickable);
                         }
 
                         ApplicationMouseEvent mouseEventForClickable = newMouseEvent;
@@ -599,7 +599,7 @@ public class MouseEventOrchestrator {
                         
                        // Logging.info("Handle Draggable  --- about to raise an event --- why?  Need to ensure this is correct ..previous mE = "+appMouseEvent);
 
-                        ApplicationMouseEvent appMouseEventDrag = new ApplicationMouseEvent(appMouseEvent.getSource(), MOUSE_ACTION.DOWN_LEFT_DRAG, appMouseEvent.getEventData());
+                        ApplicationMouseEvent appMouseEventDrag = new ApplicationMouseEvent(appMouseEvent, MOUSE_ACTION.DOWN_LEFT_DRAG, appMouseEvent.getEventData());
 
                         if (appMouseEvent.isSame(appMouseEventDrag)) {
                             return;  // prevent sending the same mouse event if its the same as what was just received ( avoid endless event looping )
@@ -621,7 +621,7 @@ public class MouseEventOrchestrator {
 
 //        Position draggableOffsetOnCanvas = Component.UTIL.getCanvasOffsetFor((Component<?>)currentDraggable);
 //        Position mouseOffsetIntoDraggable = draggableOffsetOnCanvas.offsetTo(appMouseEvent.getEventData());
-//        ApplicationMouseEvent newMouseEvent = new ApplicationMouseEvent(appMouseEvent.getSource(), appMouseEvent.getMouseAction(), mouseOffsetIntoDraggable);
+//        ApplicationMouseEvent newMouseEvent = new ApplicationMouseEvent(appMouseEvent, appMouseEvent.getMouseAction(), mouseOffsetIntoDraggable);
 //        newMouseEvent.setEventBus(MouseEventOrchestrator.this.eventBus);
 
         if (appMouseEventRelativeToCanvas.getMouseAction() == MOUSE_ACTION.DOWN_LEFT_DRAG) {
@@ -649,7 +649,7 @@ public class MouseEventOrchestrator {
 
 //        Position draggableOffsetOnCanvas = Component.UTIL.getCanvasOffsetFor((Component<?>)newDraggable);
 //        Position mouseOffsetIntoDraggable = draggableOffsetOnCanvas.offsetTo(appMouseEvent.getEventData());
-//        ApplicationMouseEvent newMouseEvent = new ApplicationMouseEvent(appMouseEvent.getSource(), appMouseEvent.getMouseAction(), mouseOffsetIntoDraggable);
+//        ApplicationMouseEvent newMouseEvent = new ApplicationMouseEvent(appMouseEvent, appMouseEvent.getMouseAction(), mouseOffsetIntoDraggable);
 //        newMouseEvent.setEventBus(MouseEventOrchestrator.this.eventBus);
 
         if (newDraggable.onDragStart(appMouseEventRelativeToCanvas)) {
