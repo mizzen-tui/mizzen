@@ -19,7 +19,7 @@ import mizzen.components.plot.RenderType;
 import mizzen.components.plot.image.ImageViewerFactory.ImageRenderRequest;
 import mizzen.components.plot.image.ImageViewerFactory.RGBPlotPredicate;
 import mizzen.components.plot.image.ImageViewerFactory.RGBToAnsiColorControlCode;
-import mizzen.components.plot.image.MovingPicturesViewer;
+import mizzen.components.plot.image.PictureViewer;
 import mizzen.components.plot.image.animate.AnimatedGifImageIterator;
 import mizzen.components.plot.image.animate.ImageIterator;
 import mizzen.components.plot.image.animate.ImageSplitter;
@@ -94,15 +94,15 @@ public class ImageSplitterTest {
                                                          settings.imageWidth);
                    }
                    
-                   MovingPicturesViewer movingPicturesViewer = new MovingPicturesViewer(Colors.DEFAULT_COLOR, imageIterator, imageRequest); 
+                   PictureViewer pictureViewer = new PictureViewer(Colors.DEFAULT_COLOR, imageIterator, imageRequest); 
                    
-                   movingPicturesViewer.setBorder(false);
+                   pictureViewer.setBorder(false);
                    
-                   WindowFrame wf = new WindowFrame(movingPicturesViewer.getColor(), imgFILE.getName(), movingPicturesViewer);
+                   WindowFrame wf = new WindowFrame(pictureViewer.getColor(), imgFILE.getName(), pictureViewer);
                    
                    
                    tApp.getMainApplicationPanel().add(offset, offset, wf);
-                   movingPicturesViewer.start(tApp.getEventBus(), settings.interval);
+                   pictureViewer.start(tApp.getEventBus(), settings.interval);
                    
                    offset++;
 

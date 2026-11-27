@@ -22,7 +22,7 @@ import mizzen.components.plot.braille.BrailleGrid;
 import mizzen.components.plot.image.BufferedImageProvider;
 import mizzen.components.plot.image.ImageViewerFactory;
 import mizzen.components.plot.image.ImageViewerFactory.ImageRenderRequest;
-import mizzen.components.plot.image.MovingPicturesViewer;
+import mizzen.components.plot.image.PictureViewer;
 import mizzen.components.plot.image.ResizableImageViewer;
 import mizzen.components.plot.image.animate.AnimatedGifImageIterator;
 import mizzen.components.plot.shape.Circle;
@@ -306,7 +306,7 @@ public class TreeViewTest {
         try {
             BufferedImage firstFrame = ImageIO.read(gif);
             ImageRenderRequest request = colourBlocks(firstFrame, fit(firstFrame, inside(size)));     // inside the frame
-            MovingPicturesViewer viewer = new MovingPicturesViewer(Colors.DEFAULT_COLOR, new AnimatedGifImageIterator(gif.getPath()), request);
+            PictureViewer viewer = new PictureViewer(Colors.DEFAULT_COLOR, new AnimatedGifImageIterator(gif.getPath()), request);
             Composite frame = new Composite(new Dimension.Simple(size));
             frame.setBorder(true);
             frame.setTitle(" " + image.name + " ");
