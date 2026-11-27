@@ -55,28 +55,50 @@ public class InputEventsProducer implements Runnable {
         return threadInitNumber++;
     }
 
-    // TrackingInputStream
+    /**
+     * Starts reading input (null: the terminal, through stdin) on a thread of its own. The same thread raises the
+     * bus's idle events between reads, and idle events are what run eventBus.asynch(..) tasks: a bus with no reader
+     * does none of its delayed work. That is why TerminalApp makes the reader together with the bus, before start().
+     * <p/>
+     * The terminal is not switched to raw mode here, but by startRawMode(), which TerminalApp.start() calls after its
+     * first paint. An inline screen's first paint needs cooked mode, where a newline scrolls the terminal; in raw mode
+     * it would draw over the line above. Until then what is typed reaches the reader at Enter, and is read then.
+     */
     public InputEventsProducer(InputStream input, EventBus eventBus) throws UnsupportedEncodingException {
         this.eventBus = eventBus;
         if (input == null) {
-             inputStream = new FileInputStream(FileDescriptor.in);
-            //inputStream = new TrackingInputStream(FileDescriptor.in);
-            try {
-                Stty.setRaw();
-            } catch (Exception e) {
-                System.err.println("Failed to go into raw mode! " + e.getMessage());
-                inputStream = System.in;
-            }
+            inputStream = new FileInputStream(FileDescriptor.in);
+            readsTheTerminal = true;
         } else {
             inputStream = input;
         }
-  //      this.input = new InputStreamReader(inputStream , Charset.defaultCharset());
 
         readThread = new Thread(this, "KeyInputEvents-Thread"+nextThreadNum());
         readThread.start();
 
     }
+
+    /**
+     * Switches the terminal to raw mode, so keys come in one by one, unechoed: if this reader reads the terminal
+     * itself (stdin, or /dev/tty through fromTty). A reader of another stream (a test's bytes, an app's own wrapper
+     * of stdin) leaves the terminal alone: raw mode is then its maker's to set. Called by TerminalApp.start(), after
+     * the first paint and after the hook that gives the terminal back is registered, so raw mode never starts
+     * without that hook.
+     */
+    public void startRawMode() {
+        if (!readsTheTerminal) {
+            return;
+        }
+        try {
+            Stty.setRaw();
+        } catch (Exception e) {
+            System.err.println("Failed to go into raw mode! " + e.getMessage());
+        }
+    }
     
+    /** Whether this reader reads the terminal itself (stdin or /dev/tty), so startRawMode() switches it to raw mode. */
+    private boolean readsTheTerminal = false;
+
     public Thread getReaderThread() {
         return readThread;
     }
@@ -86,7 +108,8 @@ public class InputEventsProducer implements Runnable {
     }
 
     /**
-     * Reads what the terminal sends (keys, mouse, its replies) from /dev/tty rather than stdin, in raw mode: for an
+     * Reads what the terminal sends (keys, mouse, its replies) from /dev/tty rather than stdin (in raw mode once
+     * startRawMode() is called): for an
      * app whose stdin is its own data (cat notes.md | mdread), set up by TUIApp.appReadsStdin. /dev/tty is the
      * terminal the program runs in, whatever its stdin is, as less and fzf read it.
      * <pre>
@@ -95,8 +118,9 @@ public class InputEventsProducer implements Runnable {
      * </pre>
      */
     public static InputEventsProducer fromTty(EventBus eventBus) throws Exception {
-        Stty.setRaw();
-        return new InputEventsProducer(new FileInputStream(TTY), eventBus);
+        InputEventsProducer reader = new InputEventsProducer(new FileInputStream(TTY), eventBus);
+        reader.readsTheTerminal = true;                      // raw mode when started: startRawMode()
+        return reader;
     }
 
     /** the terminal this program runs in, whatever its stdin and stdout are */
