@@ -137,8 +137,16 @@ public class DropdownListBox<T> extends AbstractComponentWrappper<VerticalPanel>
             //te.getEventBus().raiseEvent(new HasValue.ValueChangedEvent<T>(DropdownListBox.this));
         });
 
+        // A click on [v] (or Space on it) closes the list when it is open, as a dropdown's arrow does in most programs,
+        // and otherwise opens it with focus in it, so DOWN moves the selection at once, as when focus arrives. Before,
+        // a click on an open list only moved focus to the button and left the list open, and the next DOWN went into
+        // the list without moving the selection: Enter then picked the value it already had.
         this.button.onChange((te)->{
-            showListBox();
+            if (listBoxVisible()) {
+                hideListBox();
+            } else {
+                openListAndEnterIt(te.getEventBus());
+            }
             RequestUpdateCanvasEvent.invoke(te, this);
         });
 
