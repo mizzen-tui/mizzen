@@ -38,9 +38,8 @@ import mizzen.geom.position.PositionRelativeFactory;
  *
  *     new PictureViewer(bufferedImage, request).withoutOptions()   // a still picture, no button
  * </pre>
- * It replaced MovingPicturesViewer (2026-11), which played animations only, so a still picture's Options button had
- * to be made and placed by each app. A film player (frames streamed from ffmpeg, play, pause, seek) is meant to be a
- * component of its own that holds one of these, not more of this class.
+ * A film player (frames streamed from ffmpeg, play, pause, seek) is meant to be a component of its own that holds one
+ * of these, not more of this class: a picture in a document shouldn't carry a film player's weight.
  */
 public class PictureViewer extends ComponentWithFocus<Composite, PictureViewer> implements AutoCloseable {
 

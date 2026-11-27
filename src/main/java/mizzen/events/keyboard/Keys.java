@@ -196,8 +196,8 @@ public class Keys {
     // quick succession, and those stay two Escapes (see getKeyStrokeFromChars). It keeps its old definition, for code
     // that names it.
     public static final KeyStroke ALT_ESC_KEYSTROKE   = createAndStoreNewKeyStroke(ESC, "ALT-ESC", true);
-    // Alt-Enter and Alt-Tab are ESC and then Enter or Tab. Until 2026-11 they were defined with the plain keys' bytes
-    // (13 and 9); the plain keys were stored first under those bytes, so these two could never be found.
+    // Alt-Enter and Alt-Tab are ESC and then Enter or Tab. Each needs bytes of its own: under the plain keys' bytes (13,
+    // 9) the parser would always find the plain key, stored first.
     public static final KeyStroke ALT_ENTER_KEYSTROKE = createAndStoreNewKeyStroke(new int[][] {{ 27, 13 }}, "ALT-ENTER", true);
     public static final KeyStroke ALT_TAB_KEYSTROKE   = createAndStoreNewKeyStroke(new int[][] {{ 27, '\t' }}, "ALT-TAB", true);
 
@@ -272,8 +272,7 @@ public class Keys {
     /**
      * Returns the key event for a control character read from the terminal. ch is the byte: 1 for Ctrl-A, 13 for
      * Enter, 27 for Escape. alt says the byte came straight after an ESC, which is how a terminal says Alt was held
-     * with it, so ESC then 1 arrives as Ctrl-A with Alt. (Before 2026-11 alt was ignored, and Alt with a control key
-     * arrived as the control key alone.)
+     * with it, so ESC then 1 arrives as Ctrl-A with Alt.
      */
     public static KeyEvent controlChar(final Object inputSource, final char ch, final boolean alt) {
         KeyStroke ks = controlCharKeyStroke(ch);               // made new on each call, so the stored keys are untouched

@@ -13,12 +13,11 @@ import mizzen.core.TerminalScreen;
  * its clicks are still read.
  * <p/>
  * SGR is asked for by default: in X10 a column or row is one byte, so clicks past about column 95 are lost in most
- * terminals (VS Code and MobaXterm sent nothing there, 2026-11). The old format can still be asked for, for a terminal
- * that misbehaves with SGR: -Ddtb.legacyMouseMode=true, or DTB_LEGACY_MOUSE_MODE=true in the environment.
+ * terminals (VS Code and MobaXterm send nothing there). The old format can still be asked for, for a terminal that
+ * misbehaves with SGR: -Ddtb.legacyMouseMode=true, or DTB_LEGACY_MOUSE_MODE=true in the environment.
  * <p/>
- * Until 2026-11 there were two parsers, one per format, chosen by that setting, and X10 was the default. The SGR one
- * read the buttons wrongly (a right-click as a release, the wheel as a drag), and the X10 one dropped Ctrl- and
- * Alt-clicks; both dropped the keys held with a click.
+ * Keep one parser for both formats, with one decoding of the button number (InputBytesEventParser.raiseMouse): a
+ * parser per format drifts apart, and a click must mean the same whichever format it came in.
  */
 public class InputParserManager {
 

@@ -32,8 +32,8 @@ class AbstractMouseEvent extends TerminalEvent<Position> {
     }
 
     /**
-     * Says whether Shift was held with the click. Terminals mostly keep a Shift-click for selecting text, so few apps
-     * ever see one (none of VS Code, PuTTY and MobaXterm passed it on, 2026-11).
+     * Says whether Shift was held with the click. Terminals mostly keep a Shift-click for selecting text (VS Code,
+     * PuTTY and MobaXterm all do), so few apps ever see one.
      */
     public boolean isShift() {
         return shift;

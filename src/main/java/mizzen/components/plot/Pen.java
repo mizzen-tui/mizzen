@@ -156,8 +156,8 @@ public class Pen {
      * drawn in, so the fill stops on the axis and never past it.
      * <p/>
      * Each column is plotted dot by dot, from one row to the other, and not as a line: the line plotter's last step
-     * can land a fraction of a dot past a line's end, and when y 0 is the bottom of the data (a LineChart with its x
-     * labels in a row below, xLabelsBelow) that fraction put a row of fill dots into the labels' row.
+     * can land a fraction of a dot past a line's end. When y 0 is the bottom of the data (a LineChart with its x
+     * labels in a row below, xLabelsBelow), the row past it is the labels', and a line would put fill dots there.
      * <pre>
      *     pen.color(Colors.Blu).fillUnder(Math::sin, 0, Math.PI);      // the hump of the sine, filled down to y 0
      * </pre>

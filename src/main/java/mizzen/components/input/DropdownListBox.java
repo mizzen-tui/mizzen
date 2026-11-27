@@ -138,9 +138,9 @@ public class DropdownListBox<T> extends AbstractComponentWrappper<VerticalPanel>
         });
 
         // A click on [v] (or Space on it) closes the list when it is open, as a dropdown's arrow does in most programs,
-        // and otherwise opens it with focus in it, so DOWN moves the selection at once, as when focus arrives. Before,
-        // a click on an open list only moved focus to the button and left the list open, and the next DOWN went into
-        // the list without moving the selection: Enter then picked the value it already had.
+        // and otherwise opens it with focus in it, so DOWN moves the selection at once, as when focus arrives. Opened
+        // with focus left on the button, the first DOWN would only move focus into the list, and Enter would then pick
+        // the value already there.
         this.button.onChange((te)->{
             if (listBoxVisible()) {
                 hideListBox();
